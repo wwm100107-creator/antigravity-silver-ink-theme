@@ -1,5 +1,12 @@
 # Antigravity Custom Theme Skill
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/wwm100107-creator/antigravity-silver-ink-theme?style=flat-square&color=8b5cf6)](https://github.com/wwm100107-creator/antigravity-silver-ink-theme/releases/latest)
+[![JavaScript](https://img.shields.io/badge/Engine-JavaScript%20%2F%20CDP-f7df1e?style=flat-square&logo=javascript&logoColor=000)](engine/core.js)
+[![Native Daemon](https://img.shields.io/badge/Windows%20Daemon-C%2B%2B%20~1.4MB-00599C?style=flat-square&logo=cplusplus&logoColor=white)](daemon/)
+[![AI Agent Skill](https://img.shields.io/badge/Antigravity-AI%20Agent%20Skill-6366f1?style=flat-square)](SKILL.md)
+[![Last Commit](https://img.shields.io/github/last-commit/wwm100107-creator/antigravity-silver-ink-theme?style=flat-square&color=10b981)](https://github.com/wwm100107-creator/antigravity-silver-ink-theme/commits/main)
+
 Turn any wallpaper, aesthetic mood, or color palette into a live, 60fps custom theme inside **Antigravity** — packaged as both a standalone cross-platform CDP theme engine and a drop-in **AI Agent Skill** (`SKILL.md`).
 
 > Give your AI agent an image + vibe ("cosmic violin gold on deep midnight", "cozy Kyoto matcha", "cyberpunk neon cyan"), and let it extract the palette, stage assets, compile the payload, and hot-reload your Antigravity UI cleanly without touching Electron app binaries.
