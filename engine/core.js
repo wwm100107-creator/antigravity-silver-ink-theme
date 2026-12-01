@@ -14,6 +14,8 @@
   const STORAGE_CUSTOM_WP = 'agy_custom_wp_v3';
   const STORAGE_USER_AVATAR = 'agy_user_avatar_v3';
   const STORAGE_AGENT_AVATAR = 'agy_agent_avatar_v3';
+  const STORAGE_SHOW_USER_AVATAR = 'agy_show_user_av_v3';
+  const STORAGE_SHOW_AGENT_AVATAR = 'agy_show_agent_av_v3';
   const STORAGE_GLASS_BLUR = 'agy_glass_blur_v3';
   const STORAGE_AVATAR_SIZE = 'agy_avatar_size_v3';
   const STORAGE_AVATAR_RADIUS = 'agy_avatar_radius_v3';
@@ -21,11 +23,115 @@
   const STORAGE_INPUT_OPACITY = 'agy_input_opacity_v3';
   const STORAGE_USER_BUBBLE_OPACITY = 'agy_user_bubble_opacity_v3';
   const STORAGE_AI_BUBBLE_OPACITY = 'agy_ai_bubble_opacity_v3';
+  const STORAGE_CHROME_OPACITY = 'agy_chrome_opacity_v3';
+  const STORAGE_SIDE_PANEL_OPACITY = 'agy_side_panel_opacity_v3';
+  const STORAGE_GLOW_INTENSITY = 'agy_glow_intensity_v3';
+  const STORAGE_UNIFIED_GLASS = 'agy_unified_glass_v3';
+  const STORAGE_VIDEO_ENABLED = 'agy_video_enabled_v3';
+  const STORAGE_VIDEO_SPEED = 'agy_video_speed_v3';
+  const STORAGE_EYE_TRACKING = 'agy_eye_tracking_v3';
+  const STORAGE_EYE_STARBURST = 'agy_eye_starburst_v3';
+  const STORAGE_EYE_SENSITIVITY = 'agy_eye_sens_v3';
+  const STORAGE_VFX_AVATAR = 'agy_vfx_avatar_v3';
+  const STORAGE_VFX_BUBBLE_USER = 'agy_vfx_bubble_user_v3';
+  const STORAGE_VFX_BUBBLE_AI = 'agy_vfx_bubble_ai_v3';
+  const STORAGE_VFX_SIDEBAR_GLIDE = 'agy_vfx_sb_glide_v3';
+  const STORAGE_VFX_SIDEBAR_FRAME = 'agy_vfx_sb_frame_v3';
+  const STORAGE_VFX_HEADER = 'agy_vfx_header_v3';
+  const STORAGE_VFX_THINKING = 'agy_vfx_thinking_v3';
+  const STORAGE_VFX_COMPOSER = 'agy_vfx_composer_v3';
+  const STORAGE_VFX_SPEED = 'agy_vfx_speed_v3';
 
   function parseOptionalPct(raw) {
     if (raw === undefined || raw === null || raw === '' || raw === 'null') return null;
     const n = parseInt(String(raw), 10);
     return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : null;
+  }
+
+  function parseTriState(raw) {
+    if (raw === true || raw === 'true') return true;
+    if (raw === false || raw === 'false') return false;
+    return 'auto';
+  }
+
+  function parseBoolFlag(raw, fallback) {
+    if (raw === true || raw === 'true') return true;
+    if (raw === false || raw === 'false') return false;
+    return fallback;
+  }
+
+  function parseClampedInt(raw, min, max, fallback) {
+    if (raw === undefined || raw === null || raw === '' || raw === 'null') return fallback;
+    const n = parseInt(String(raw), 10);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  }
+
+  function resolveAutoToggle(modeVal, autoDefault) {
+    if (modeVal === true) return true;
+    if (modeVal === false) return false;
+    return Boolean(autoDefault);
+  }
+
+  function scaleColorAlpha(cssColor, multPct) {
+    if (!cssColor || typeof cssColor !== 'string') return cssColor;
+    const mult = Number.isFinite(Number(multPct)) ? Math.max(0, Number(multPct)) / 100 : 1;
+    if (Math.abs(mult - 1) < 0.005) return cssColor;
+    let matched = false;
+    const next = cssColor.replace(/rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9]*\.?[0-9]+)\s*\)/gi, (_f, r, g, b, aStr) => {
+      matched = true;
+      const a = Math.min(1, Math.max(0, parseFloat(aStr) * mult));
+      return `rgba(${r}, ${g}, ${b}, ${Number(a.toFixed(3))})`;
+    });
+    if (matched) return next;
+    const trimmed = cssColor.trim();
+    if (/^#[0-9a-f]{6}$/i.test(trimmed)) {
+      const r = parseInt(trimmed.slice(1, 3), 16);
+      const g = parseInt(trimmed.slice(3, 5), 16);
+      const b = parseInt(trimmed.slice(5, 7), 16);
+      return `rgba(${r}, ${g}, ${b}, ${Number(Math.min(1, mult).toFixed(3))})`;
+    }
+    return cssColor;
+  }
+
+  function sanitizeOverrides(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const out = {};
+    if (raw.themeName !== undefined) out.themeName = THEMES[raw.themeName] ? raw.themeName : DEFAULT_THEME_KEY;
+    if (raw.bubbleName !== undefined) out.bubbleName = THEMES[raw.bubbleName] ? raw.bubbleName : (out.themeName || DEFAULT_THEME_KEY);
+    if (raw.inputStyle !== undefined) out.inputStyle = INPUT_STYLES[raw.inputStyle] ? raw.inputStyle : 'sync';
+    if (raw.dimming !== undefined) out.dimming = parseClampedInt(raw.dimming, 0, 92, 28);
+    if (raw.wpEnabled !== undefined) out.wpEnabled = parseBoolFlag(raw.wpEnabled, true);
+    if (raw.customWp !== undefined) out.customWp = typeof raw.customWp === 'string' ? raw.customWp : '';
+    if (raw.userAvatar !== undefined) out.userAvatar = typeof raw.userAvatar === 'string' ? raw.userAvatar : '';
+    if (raw.agentAvatar !== undefined) out.agentAvatar = typeof raw.agentAvatar === 'string' ? raw.agentAvatar : '';
+    if (raw.showUserAvatar !== undefined) out.showUserAvatar = parseBoolFlag(raw.showUserAvatar, true);
+    if (raw.showAgentAvatar !== undefined) out.showAgentAvatar = parseBoolFlag(raw.showAgentAvatar, true);
+    if (raw.glassBlur !== undefined) out.glassBlur = parseClampedInt(raw.glassBlur, 0, 16, 3);
+    if (raw.avatarSize !== undefined) out.avatarSize = parseClampedInt(raw.avatarSize, 22, 52, 32);
+    if (raw.avatarRadius !== undefined) out.avatarRadius = parseClampedInt(raw.avatarRadius, 0, 50, 50);
+    if (raw.performanceMode !== undefined) out.performanceMode = raw.performanceMode === 'lite' ? 'lite' : 'ultra';
+    if (raw.inputOpacity !== undefined) out.inputOpacity = parseOptionalPct(raw.inputOpacity);
+    if (raw.userBubbleOpacity !== undefined) out.userBubbleOpacity = parseOptionalPct(raw.userBubbleOpacity);
+    if (raw.aiBubbleOpacity !== undefined) out.aiBubbleOpacity = parseOptionalPct(raw.aiBubbleOpacity);
+    if (raw.chromeOpacity !== undefined) out.chromeOpacity = parseOptionalPct(raw.chromeOpacity);
+    if (raw.sidePanelOpacity !== undefined) out.sidePanelOpacity = parseOptionalPct(raw.sidePanelOpacity);
+    if (raw.glowIntensity !== undefined) out.glowIntensity = parseClampedInt(raw.glowIntensity, 0, 150, 100);
+    if (raw.unifiedGlassMode !== undefined) out.unifiedGlassMode = parseTriState(raw.unifiedGlassMode);
+    if (raw.videoEnabled !== undefined) out.videoEnabled = parseTriState(raw.videoEnabled);
+    if (raw.videoSpeed !== undefined) out.videoSpeed = parseClampedInt(raw.videoSpeed, 25, 200, 100);
+    if (raw.eyeTrackingMode !== undefined) out.eyeTrackingMode = parseTriState(raw.eyeTrackingMode);
+    if (raw.eyeStarburstMode !== undefined) out.eyeStarburstMode = parseBoolFlag(raw.eyeStarburstMode, true);
+    if (raw.eyeSensitivity !== undefined) out.eyeSensitivity = parseClampedInt(raw.eyeSensitivity, 0, 150, 100);
+    if (raw.vfxAvatar !== undefined) out.vfxAvatar = parseTriState(raw.vfxAvatar);
+    if (raw.vfxBubbleUser !== undefined) out.vfxBubbleUser = parseTriState(raw.vfxBubbleUser);
+    if (raw.vfxBubbleAi !== undefined) out.vfxBubbleAi = parseTriState(raw.vfxBubbleAi);
+    if (raw.vfxSidebarGlide !== undefined) out.vfxSidebarGlide = parseTriState(raw.vfxSidebarGlide);
+    if (raw.vfxSidebarFrame !== undefined) out.vfxSidebarFrame = parseTriState(raw.vfxSidebarFrame);
+    if (raw.vfxHeader !== undefined) out.vfxHeader = parseTriState(raw.vfxHeader);
+    if (raw.vfxThinking !== undefined) out.vfxThinking = parseTriState(raw.vfxThinking);
+    if (raw.vfxComposer !== undefined) out.vfxComposer = parseTriState(raw.vfxComposer);
+    if (raw.vfxSpeed !== undefined) out.vfxSpeed = parseClampedInt(raw.vfxSpeed, 0, 200, 100);
+    return out;
   }
 
   function getMeanCssAlphaPct(cssBg, fallbackPct = 70) {
@@ -121,26 +227,51 @@
     const themeName = THEMES[rawTheme] ? rawTheme : DEFAULT_THEME_KEY;
     const rawBubble = localStorage.getItem(STORAGE_BUBBLE) || init.bubbleName || themeName;
     const bubbleName = THEMES[rawBubble] ? rawBubble : themeName;
-    const inputStyle = localStorage.getItem(STORAGE_INPUT) || init.inputStyle || 'sync';
-    const dimming = parseInt(localStorage.getItem(STORAGE_DIMMING) || (init.dimming !== undefined ? init.dimming : '69'), 10);
+    const rawInput = localStorage.getItem(STORAGE_INPUT) || init.inputStyle || 'sync';
+    const inputStyle = INPUT_STYLES[rawInput] ? rawInput : 'sync';
+    const dimming = parseClampedInt(localStorage.getItem(STORAGE_DIMMING) ?? init.dimming, 0, 92, 28);
     const wpEnabled = localStorage.getItem(STORAGE_WP_ENABLED) !== null
       ? localStorage.getItem(STORAGE_WP_ENABLED) !== 'false'
-      : (init.wpEnabled !== undefined ? init.wpEnabled : true);
+      : (init.wpEnabled !== undefined ? Boolean(init.wpEnabled) : true);
     const customWp = localStorage.getItem(STORAGE_CUSTOM_WP) || init.customWp || '';
     const userAvatar = localStorage.getItem(STORAGE_USER_AVATAR) ?? init.userAvatar ?? '';
     const agentAvatar = localStorage.getItem(STORAGE_AGENT_AVATAR) ?? init.agentAvatar ?? '';
-    const rawBlur = localStorage.getItem(STORAGE_GLASS_BLUR) ?? init.glassBlur;
-    const glassBlur = rawBlur !== undefined && rawBlur !== null && rawBlur !== '' ? parseInt(rawBlur, 10) : 3;
-    const rawAvSize = localStorage.getItem(STORAGE_AVATAR_SIZE) ?? init.avatarSize;
-    const avatarSize = rawAvSize !== undefined && rawAvSize !== null && rawAvSize !== '' ? parseInt(rawAvSize, 10) : 32;
-    const rawAvRad = localStorage.getItem(STORAGE_AVATAR_RADIUS) ?? init.avatarRadius;
-    const avatarRadius = rawAvRad !== undefined && rawAvRad !== null && rawAvRad !== '' ? parseInt(rawAvRad, 10) : 50;
+    const showUserAvatar = parseBoolFlag(localStorage.getItem(STORAGE_SHOW_USER_AVATAR) ?? init.showUserAvatar, userAvatar !== 'none');
+    const showAgentAvatar = parseBoolFlag(localStorage.getItem(STORAGE_SHOW_AGENT_AVATAR) ?? init.showAgentAvatar, agentAvatar !== 'none');
+    const glassBlur = parseClampedInt(localStorage.getItem(STORAGE_GLASS_BLUR) ?? init.glassBlur, 0, 16, 3);
+    const avatarSize = parseClampedInt(localStorage.getItem(STORAGE_AVATAR_SIZE) ?? init.avatarSize, 22, 52, 32);
+    const avatarRadius = parseClampedInt(localStorage.getItem(STORAGE_AVATAR_RADIUS) ?? init.avatarRadius, 0, 50, 50);
     const rawPerf = localStorage.getItem(STORAGE_PERF_MODE) || init.performanceMode || DEFAULT_PERF_MODE;
     const performanceMode = rawPerf === 'lite' ? 'lite' : 'ultra';
     const inputOpacity = parseOptionalPct(localStorage.getItem(STORAGE_INPUT_OPACITY) ?? init.inputOpacity);
     const userBubbleOpacity = parseOptionalPct(localStorage.getItem(STORAGE_USER_BUBBLE_OPACITY) ?? init.userBubbleOpacity);
     const aiBubbleOpacity = parseOptionalPct(localStorage.getItem(STORAGE_AI_BUBBLE_OPACITY) ?? init.aiBubbleOpacity);
-    return { themeName, bubbleName, inputStyle, dimming, wpEnabled, customWp, userAvatar, agentAvatar, glassBlur, avatarSize, avatarRadius, performanceMode, inputOpacity, userBubbleOpacity, aiBubbleOpacity };
+    const chromeOpacity = parseOptionalPct(localStorage.getItem(STORAGE_CHROME_OPACITY) ?? init.chromeOpacity);
+    const sidePanelOpacity = parseOptionalPct(localStorage.getItem(STORAGE_SIDE_PANEL_OPACITY) ?? init.sidePanelOpacity);
+    const glowIntensity = parseClampedInt(localStorage.getItem(STORAGE_GLOW_INTENSITY) ?? init.glowIntensity, 0, 150, 100);
+    const unifiedGlassMode = parseTriState(localStorage.getItem(STORAGE_UNIFIED_GLASS) ?? init.unifiedGlassMode);
+    const videoEnabled = parseTriState(localStorage.getItem(STORAGE_VIDEO_ENABLED) ?? init.videoEnabled);
+    const videoSpeed = parseClampedInt(localStorage.getItem(STORAGE_VIDEO_SPEED) ?? init.videoSpeed, 25, 200, 100);
+    const eyeTrackingMode = parseTriState(localStorage.getItem(STORAGE_EYE_TRACKING) ?? init.eyeTrackingMode);
+    const eyeStarburstMode = parseBoolFlag(localStorage.getItem(STORAGE_EYE_STARBURST) ?? init.eyeStarburstMode, true);
+    const eyeSensitivity = parseClampedInt(localStorage.getItem(STORAGE_EYE_SENSITIVITY) ?? init.eyeSensitivity, 0, 150, 100);
+    const vfxAvatar = parseTriState(localStorage.getItem(STORAGE_VFX_AVATAR) ?? init.vfxAvatar);
+    const vfxBubbleUser = parseTriState(localStorage.getItem(STORAGE_VFX_BUBBLE_USER) ?? init.vfxBubbleUser);
+    const vfxBubbleAi = parseTriState(localStorage.getItem(STORAGE_VFX_BUBBLE_AI) ?? init.vfxBubbleAi);
+    const vfxSidebarGlide = parseTriState(localStorage.getItem(STORAGE_VFX_SIDEBAR_GLIDE) ?? init.vfxSidebarGlide);
+    const vfxSidebarFrame = parseTriState(localStorage.getItem(STORAGE_VFX_SIDEBAR_FRAME) ?? init.vfxSidebarFrame);
+    const vfxHeader = parseTriState(localStorage.getItem(STORAGE_VFX_HEADER) ?? init.vfxHeader);
+    const vfxThinking = parseTriState(localStorage.getItem(STORAGE_VFX_THINKING) ?? init.vfxThinking);
+    const vfxComposer = parseTriState(localStorage.getItem(STORAGE_VFX_COMPOSER) ?? init.vfxComposer);
+    const vfxSpeed = parseClampedInt(localStorage.getItem(STORAGE_VFX_SPEED) ?? init.vfxSpeed, 0, 200, 100);
+    return {
+      themeName, bubbleName, inputStyle, dimming, wpEnabled, customWp,
+      userAvatar, agentAvatar, showUserAvatar, showAgentAvatar, glassBlur, avatarSize, avatarRadius, performanceMode,
+      inputOpacity, userBubbleOpacity, aiBubbleOpacity, chromeOpacity, sidePanelOpacity,
+      glowIntensity, unifiedGlassMode, videoEnabled, videoSpeed, eyeTrackingMode,
+      eyeStarburstMode, eyeSensitivity, vfxAvatar, vfxBubbleUser, vfxBubbleAi,
+      vfxSidebarGlide, vfxSidebarFrame, vfxHeader, vfxThinking, vfxComposer, vfxSpeed
+    };
   }
 
   // Downscale user/agent avatar uploads to 192x192 WebP once so theme_config.json stays tiny
@@ -245,19 +376,21 @@
     if (shell) delete shell.dataset.agyVideoReady;
   }
 
-  function syncVideoWallpaper(st, mainTheme, overlayRgb, overlayAlpha, bgPosition) {
+  function syncVideoWallpaper(st, mainTheme, overlayRgb, overlayAlpha, bgPosition, resolved) {
     const shell = document.querySelector('.agy-shell');
     const isLite = st.performanceMode === 'lite';
     const rawVideo = !st.customWp
       ? (mainTheme.videoWallpaper || '')
       : (st.customWp.startsWith('data:video/') || /\.(mp4|webm)(\?|$)/i.test(st.customWp) ? st.customWp : '');
-    if (isLite || !shell || !st.wpEnabled || !rawVideo) {
+    const wantVideo = resolved ? resolved.video : true;
+    if (isLite || !shell || !st.wpEnabled || !rawVideo || !wantVideo) {
       releaseVideoLayer(shell);
       stopEyeTrackingRig(false);
       return;
     }
     const videoUrl = resolveAssetUrl(rawVideo);
     if (!videoUrl) return;
+    const vidRate = Math.min(2.0, Math.max(0.25, (Number(st.videoSpeed) || 100) / 100));
 
     let layer = document.getElementById('agy-custom-theme-video-layer');
     if (!layer || layer.parentElement !== shell || !layer.querySelector('#agy-custom-theme-eye-canvas') || !layer.querySelector('video[crossorigin="anonymous"]') || layer.querySelector('#agy-custom-theme-video-scrim') || layer.querySelector('#agy-4k-sharpen')) {
@@ -274,10 +407,15 @@
     if (vid && !vid.dataset.agyEventsBound) {
       vid.dataset.agyEventsBound = '1';
       const ensurePlay = () => {
-        if (document.hidden || getState().performanceMode === 'lite') return;
+        const cur = getState();
+        if (document.hidden || cur.performanceMode === 'lite' || cur.videoEnabled === false) return;
+        const rate = Math.min(2.0, Math.max(0.25, (Number(cur.videoSpeed) || 100) / 100));
         vid.defaultMuted = true;
         vid.muted = true;
         vid.loop = true;
+        if (Math.abs((vid.playbackRate || 1) - rate) > 0.01) {
+          try { vid.playbackRate = rate; } catch (_) {}
+        }
         if (vid.paused) vid.play().catch(() => {});
       };
       const markReady = () => {
@@ -297,7 +435,8 @@
       vid.addEventListener('emptied', clearReady);
       vid.addEventListener('error', clearReady);
       vid.addEventListener('pause', () => {
-        if (!document.hidden && getState().performanceMode !== 'lite' && document.getElementById('agy-custom-theme-video') === vid) {
+        const cur = getState();
+        if (!document.hidden && cur.performanceMode !== 'lite' && cur.videoEnabled !== false && document.getElementById('agy-custom-theme-video') === vid) {
           setTimeout(ensurePlay, 50);
         }
       });
@@ -309,10 +448,14 @@
       vid.defaultMuted = true;
       vid.muted = true;
       vid.loop = true;
+      vid.playbackRate = vidRate;
       vid.src = videoUrl;
       vid.load();
       if (!document.hidden) vid.play().catch(() => {});
     } else if (vid) {
+      if (Math.abs((vid.playbackRate || 1) - vidRate) > 0.01) {
+        try { vid.playbackRate = vidRate; } catch (_) {}
+      }
       if (vid.readyState >= 2) shell.dataset.agyVideoReady = '1';
       if (vid.paused && !document.hidden) {
         vid.defaultMuted = true;
@@ -325,7 +468,7 @@
       vid.style.objectPosition = bgPosition;
       vid.style.opacity = String(Math.max(0, Math.min(1, 1 - overlayAlpha)).toFixed(4));
     }
-    syncEyeTrackingRig(st, mainTheme, layer, vid, overlayRgb, overlayAlpha);
+    syncEyeTrackingRig(st, mainTheme, layer, vid, overlayRgb, overlayAlpha, resolved);
   }
 
   const MOUTH_REF_PROF = [183,182,182,181,181,181,181,182,182,182,184,184,187,189,193,194,199,204,209,210,214,216,219,221,222,218,199,207,214,215,218,220,222,225,226,227,226,227,227,226,225,227,230,231,235,235,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236,236];
@@ -381,6 +524,10 @@
         agentSrc: '',
         avSize: 32,
         avAgentSize: 30,
+        avRadius: 50,
+        vfxSpeed: 100,
+        vfxClockMs: LITE_STATIC_T,
+        vfxLastRealMs: 0,
         userClip: null,
         agentClip: null,
         userUrlLoaded: '',
@@ -392,32 +539,75 @@
     return window.__AGY_AV_VFX__;
   }
 
-  function cachePortraitClip(url, slotKey) {
+  function advanceVfxClock(ast, realNowMs, staticOnly) {
+    if (staticOnly) return LITE_STATIC_T;
+    const spd = Number.isFinite(ast.vfxSpeed) ? ast.vfxSpeed : 100;
+    if (spd <= 0) {
+      ast.vfxLastRealMs = realNowMs;
+      return Number.isFinite(ast.vfxClockMs) ? ast.vfxClockMs : LITE_STATIC_T;
+    }
+    if (!ast.vfxLastRealMs || ast.vfxLastRealMs <= 0) {
+      ast.vfxClockMs = realNowMs;
+      ast.vfxLastRealMs = realNowMs;
+      return ast.vfxClockMs;
+    }
+    const dt = Math.max(0, Math.min(80, realNowMs - ast.vfxLastRealMs));
+    ast.vfxLastRealMs = realNowMs;
+    ast.vfxClockMs = (Number.isFinite(ast.vfxClockMs) ? ast.vfxClockMs : realNowMs) + dt * (spd / 100);
+    return ast.vfxClockMs;
+  }
+
+  function traceRoundedBoxPath(ctx, cx, cy, r, radiusPct) {
+    const pct = Number.isFinite(Number(radiusPct)) ? Math.min(50, Math.max(0, Number(radiusPct))) : 50;
+    if (pct >= 49) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.closePath();
+      return;
+    }
+    const x = cx - r;
+    const y = cy - r;
+    const s = r * 2;
+    const cr = Math.max(0, Math.min(r, (pct / 50) * r));
+    ctx.beginPath();
+    ctx.moveTo(x + cr, y);
+    ctx.lineTo(x + s - cr, y);
+    ctx.quadraticCurveTo(x + s, y, x + s, y + cr);
+    ctx.lineTo(x + s, y + s - cr);
+    ctx.quadraticCurveTo(x + s, y + s, x + s - cr, y + s);
+    ctx.lineTo(x + cr, y + s);
+    ctx.quadraticCurveTo(x, y + s, x, y + s - cr);
+    ctx.lineTo(x, y + cr);
+    ctx.quadraticCurveTo(x, y, x + cr, y);
+    ctx.closePath();
+  }
+
+  function cachePortraitClip(url, slotKey, radiusPct = 50) {
     const ast = getAvatarVfxState();
     const loadedKey = slotKey === 'user' ? 'userUrlLoaded' : 'agentUrlLoaded';
     const clipKey = slotKey === 'user' ? 'userClip' : 'agentClip';
+    const pct = Number.isFinite(Number(radiusPct)) ? Math.min(50, Math.max(0, Number(radiusPct))) : 50;
     if (!url) {
       ast[loadedKey] = '';
       ast[clipKey] = null;
       return;
     }
-    if (ast[loadedKey] === url && ast[clipKey]) return;
-    ast[loadedKey] = url;
+    const cacheToken = `${url}|${pct}`;
+    if (ast[loadedKey] === cacheToken && ast[clipKey]) return;
+    ast[loadedKey] = cacheToken;
     const im = new Image();
     if (!/^data:/i.test(url)) {
       im.crossOrigin = 'anonymous';
     }
     im.onload = () => {
-      if (ast[loadedKey] !== url) return;
+      if (ast[loadedKey] !== cacheToken) return;
       const dim = 144;
       const c = document.createElement('canvas');
       c.width = dim;
       c.height = dim;
       const g = c.getContext('2d');
       if (!g) return;
-      g.beginPath();
-      g.arc(dim / 2, dim / 2, dim / 2 - 1, 0, Math.PI * 2);
-      g.closePath();
+      traceRoundedBoxPath(g, dim / 2, dim / 2, dim / 2 - 1, pct);
       g.clip();
       const iw = im.naturalWidth || 128;
       const ih = im.naturalHeight || 128;
@@ -426,11 +616,14 @@
       const dh = ih * sc;
       g.drawImage(im, (dim - dw) / 2, (dim - dh) / 2, dw, dh);
       ast[clipKey] = c;
-      if (ast.perfMode === 'lite') {
-        document.querySelectorAll('.agy-shell canvas.agy-avatar-vfx-canvas').forEach(el => {
-          delete el.dataset.drawnOnce;
-        });
+      document.querySelectorAll('.agy-shell canvas.agy-avatar-vfx-canvas').forEach(el => {
+        delete el.dataset.drawnOnce;
+      });
+      if (ast.perfMode === 'lite' || ast.vfxSpeed === 0) {
+        if (typeof renderAvatarVfxFrame === 'function') renderAvatarVfxFrame(advanceVfxClock(ast, performance.now(), true), true);
         if (typeof scheduleLitePaint === 'function') scheduleLitePaint();
+      } else if (document.hidden && typeof renderAvatarVfxFrame === 'function') {
+        renderAvatarVfxFrame(advanceVfxClock(ast, performance.now(), false), false);
       }
     };
     im.src = url;
@@ -763,7 +956,7 @@
     ctx.restore();
   }
 
-  function drawEclipseKatanaAvatar(ctx, portraitClip, cssBox, r, tSec, role, boost) {
+  function drawEclipseKatanaAvatar(ctx, portraitClip, cssBox, r, tSec, role, boost, radiusPct = 50) {
     const cx = cssBox * 0.5;
     const cy = cssBox * 0.5;
     const isAi = role === 'ai';
@@ -785,13 +978,11 @@
     if (portraitClip) {
       ctx.drawImage(portraitClip, cx - r, cy - r, r * 2, r * 2);
     } else {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      traceRoundedBoxPath(ctx, cx, cy, r, radiusPct);
       ctx.fillStyle = '#090d16';
       ctx.fill();
     }
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    traceRoundedBoxPath(ctx, cx, cy, r, radiusPct);
     ctx.lineWidth = Math.max(1.4, r * 0.068);
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
@@ -953,7 +1144,7 @@
   function syncAvatarVfxCanvases() {
     const ast = getAvatarVfxState();
     if (!ast.enabled) {
-      stopAvatarVfxRig();
+      document.querySelectorAll('.agy-avatar-vfx-canvas').forEach(el => el.remove());
       return;
     }
     const vh = window.innerHeight || 960;
@@ -1066,10 +1257,10 @@
     const ast = getAvatarVfxState();
     const sbPill = document.getElementById('agy-ios-sidebar-pill');
     const sbVfxC = document.getElementById('agy-vfx-2f-sidebar');
-    if (!sbPill || !sbVfxC || !sbScroller || !sbScroller.isConnected) return false;
+    if ((!sbPill && !sbVfxC) || !sbScroller || !sbScroller.isConnected) return false;
     if (!activeSbRow || !activeSbRow.isConnected) {
-      sbPill.style.opacity = '0';
-      sbVfxC.style.opacity = '0';
+      if (sbPill) sbPill.style.opacity = '0';
+      if (sbVfxC) sbVfxC.style.opacity = '0';
       ast.sbLastTargetKey = '';
       return false;
     }
@@ -1089,28 +1280,35 @@
     const pillX = Math.round(trueLeft - scRect.left - (sbScroller.clientLeft || 0) + sbScroller.scrollLeft);
     const pillY = Math.round(trueTop - scRect.top - (sbScroller.clientTop || 0) + sbScroller.scrollTop);
     const targetKey = `${pillX},${pillY},${pillW},${pillH}`;
-    if (ast.sbLastTargetKey === targetKey && sbPill.dataset.iosReady === '1') {
+    const refEl = sbPill || sbVfxC;
+    if (ast.sbLastTargetKey === targetKey && refEl.dataset.iosReady === '1') {
       return false;
     }
 
     ast.sbLastTargetKey = targetKey;
     const nextT = `translate3d(${pillX}px, ${pillY}px, 0)`;
-    const firstMount = sbPill.dataset.iosReady !== '1';
-    if (firstMount || !animate) {
-      sbPill.style.transition = 'none';
-      sbVfxC.style.transition = 'none';
+    const firstMount = refEl.dataset.iosReady !== '1';
+    const shouldAnimate = Boolean(animate && (!ast.uiSuite || ast.uiSuite.sidebarGlide));
+    if (firstMount || !shouldAnimate) {
+      if (sbPill) sbPill.style.transition = 'none';
+      if (sbVfxC) sbVfxC.style.transition = 'none';
     }
-    if (sbPill.style.width !== `${pillW}px`) sbPill.style.width = `${pillW}px`;
-    if (sbPill.style.height !== `${pillH}px`) sbPill.style.height = `${pillH}px`;
-    sbPill.style.transform = nextT;
-    sbPill.style.opacity = '1';
-    sbVfxC.style.transform = nextT;
-    sbVfxC.style.opacity = '1';
-    if (firstMount || !animate) {
-      void sbPill.offsetWidth;
-      sbPill.dataset.iosReady = '1';
-      sbPill.style.transition = '';
-      sbVfxC.style.transition = '';
+    if (sbPill) {
+      if (sbPill.style.width !== `${pillW}px`) sbPill.style.width = `${pillW}px`;
+      if (sbPill.style.height !== `${pillH}px`) sbPill.style.height = `${pillH}px`;
+      sbPill.style.transform = nextT;
+      sbPill.style.opacity = '1';
+    }
+    if (sbVfxC) {
+      sbVfxC.style.transform = nextT;
+      sbVfxC.style.opacity = '1';
+    }
+    if (firstMount || !shouldAnimate) {
+      void refEl.offsetWidth;
+      if (sbPill) sbPill.dataset.iosReady = '1';
+      if (sbVfxC) sbVfxC.dataset.iosReady = '1';
+      if (sbPill) sbPill.style.transition = '';
+      if (sbVfxC) sbVfxC.style.transition = '';
     }
     return true;
   }
@@ -1220,10 +1418,11 @@
     const vh = window.innerHeight || 960;
     const shellRect = shell.getBoundingClientRect();
 
-    // 1. Target 1B: Bong Bóng Chat (User Bubbles & AI Response Cards — Viewport Virtualized)
+    // 1. Target 1B: Chat Bubbles (User Bubbles & AI Response Cards — Independently Toggled & Viewport Virtualized)
     const activeUserHosts = new Set();
-    if (suite.bubble === '1B') {
+    if (suite.bubbleUser) {
       shell.querySelectorAll('[data-testid="user-message"]').forEach(msgEl => {
+        if (getComputedStyle(msgEl).position === 'static') msgEl.style.position = 'relative';
         const uRect = msgEl.getBoundingClientRect();
         const existing = msgEl.querySelector(':scope > canvas.agy-vfx-1b-user');
         if (!isRectInBand(uRect, vh, existing ? 440 : 360)) return;
@@ -1241,8 +1440,11 @@
         c.dataset.rad = String(rad);
         activeUserHosts.add(c);
       });
+    }
 
+    if (suite.bubbleAi) {
       shell.querySelectorAll('[data-testid="agent-response"]').forEach(aiEl => {
+        if (getComputedStyle(aiEl).position === 'static') aiEl.style.position = 'relative';
         const aRect = aiEl.getBoundingClientRect();
         const hasExisting = Boolean(aiEl.querySelector(':scope > canvas.agy-vfx-1b-ai-tr'));
         if (!isRectInBand(aRect, vh, hasExisting ? 440 : 360)) return;
@@ -1270,9 +1472,12 @@
       if (!activeUserHosts.has(el)) el.remove();
     });
 
-    // 2. Target 2F: Sidebar Active Conversation Item (GPU-Composited Sliding Pill + Compact 2F Canvas)
-    const activeSbRow = suite.sidebar === '2F' ? findActiveSidebarConversationEl(shell) : null;
-    const sbScroller = suite.sidebar === '2F' ? findSidebarScroller(shell) : null;
+    // 2. Target 2F: Sidebar Active Conversation Item (Independent iOS Sliding Pill & 2F Ink Frame Canvas)
+    const wantSbGlide = Boolean(suite.sidebarGlide);
+    const wantSbFrame = Boolean(suite.sidebarFrame);
+    const wantSbAny = wantSbGlide || wantSbFrame;
+    const activeSbRow = wantSbAny ? findActiveSidebarConversationEl(shell) : null;
+    const sbScroller = wantSbAny ? findSidebarScroller(shell) : null;
     shell.querySelectorAll('.agy-sidebar-row > canvas.agy-vfx-2f-sidebar').forEach(c => c.remove());
     shell.querySelectorAll('[data-agy-vfx-sb-host]').forEach(prev => {
       if (prev !== activeSbRow) prev.removeAttribute('data-agy-vfx-sb-host');
@@ -1283,39 +1488,47 @@
 
     let sbPill = document.getElementById('agy-ios-sidebar-pill');
     let sbVfxC = document.getElementById('agy-vfx-2f-sidebar');
-    if (suite.sidebar === '2F' && sbScroller) {
+    if (wantSbAny && sbScroller) {
       if (getComputedStyle(sbScroller).position === 'static') {
         sbScroller.style.position = 'relative';
       }
-      if (!sbPill || sbPill.parentElement !== sbScroller) {
-        if (sbPill) sbPill.remove();
-        sbPill = document.createElement('div');
-        sbPill.id = 'agy-ios-sidebar-pill';
-        sbPill.className = 'agy-ios-sidebar-pill';
-        sbScroller.prepend(sbPill);
+      if (wantSbGlide) {
+        if (!sbPill || sbPill.parentElement !== sbScroller) {
+          if (sbPill) sbPill.remove();
+          sbPill = document.createElement('div');
+          sbPill.id = 'agy-ios-sidebar-pill';
+          sbPill.className = 'agy-ios-sidebar-pill';
+          sbScroller.prepend(sbPill);
+        }
+      } else if (sbPill) {
+        sbPill.remove();
       }
-      if (!sbVfxC || sbVfxC.parentElement !== sbScroller) {
-        if (sbVfxC) sbVfxC.remove();
-        sbVfxC = document.createElement('canvas');
-        sbVfxC.id = 'agy-vfx-2f-sidebar';
-        sbVfxC.className = 'agy-ui-vfx-canvas agy-vfx-2f-sidebar';
-        sbScroller.appendChild(sbVfxC);
+      if (wantSbFrame) {
+        if (!sbVfxC || sbVfxC.parentElement !== sbScroller) {
+          if (sbVfxC) sbVfxC.remove();
+          sbVfxC = document.createElement('canvas');
+          sbVfxC.id = 'agy-vfx-2f-sidebar';
+          sbVfxC.className = 'agy-ui-vfx-canvas agy-vfx-2f-sidebar';
+          sbScroller.appendChild(sbVfxC);
+        }
+        const baseW = (activeSbRow && activeSbRow.isConnected && activeSbRow.offsetWidth >= 80) ? activeSbRow.offsetWidth : 240;
+        const baseH = (activeSbRow && activeSbRow.isConnected && activeSbRow.offsetHeight >= 16) ? activeSbRow.offsetHeight : 32;
+        const cw = baseW + 12;
+        const ch = baseH + 14;
+        const bw = Math.round(cw * dpr);
+        const bh = Math.round(ch * dpr);
+        if (sbVfxC.width !== bw || sbVfxC.height !== bh) {
+          sbVfxC.width = bw;
+          sbVfxC.height = bh;
+          delete sbVfxC.dataset.drawnOnce;
+        }
+        sbVfxC.dataset.wCss = String(cw);
+        sbVfxC.dataset.hCss = String(ch);
+        if (sbVfxC.style.width !== `${cw}px`) sbVfxC.style.width = `${cw}px`;
+        if (sbVfxC.style.height !== `${ch}px`) sbVfxC.style.height = `${ch}px`;
+      } else if (sbVfxC) {
+        sbVfxC.remove();
       }
-      const baseW = (activeSbRow && activeSbRow.isConnected && activeSbRow.offsetWidth >= 80) ? activeSbRow.offsetWidth : 240;
-      const baseH = (activeSbRow && activeSbRow.isConnected && activeSbRow.offsetHeight >= 16) ? activeSbRow.offsetHeight : 32;
-      const cw = baseW + 12;
-      const ch = baseH + 14;
-      const bw = Math.round(cw * dpr);
-      const bh = Math.round(ch * dpr);
-      if (sbVfxC.width !== bw || sbVfxC.height !== bh) {
-        sbVfxC.width = bw;
-        sbVfxC.height = bh;
-        delete sbVfxC.dataset.drawnOnce;
-      }
-      sbVfxC.dataset.wCss = String(cw);
-      sbVfxC.dataset.hCss = String(ch);
-      if (sbVfxC.style.width !== `${cw}px`) sbVfxC.style.width = `${cw}px`;
-      if (sbVfxC.style.height !== `${ch}px`) sbVfxC.style.height = `${ch}px`;
       ast.sbScrollerEl = sbScroller;
       ast.sbActiveRow = activeSbRow;
       syncSidebarIosTargetPosition(activeSbRow, sbScroller, true);
@@ -1329,7 +1542,7 @@
 
     // 3. Target 3B-1: Top Header Horizon Seam
     let hdrC = document.getElementById('agy-vfx-3b1-header');
-    const titleBar = suite.header === '3B-1' ? (shell.querySelector('[class*="@container/titlebar"]') || shell.querySelector('[data-main-content-header]')) : null;
+    const titleBar = suite.header ? (shell.querySelector('[class*="@container/titlebar"]') || shell.querySelector('[data-main-content-header]')) : null;
     if (titleBar) {
       const tRect = titleBar.getBoundingClientRect();
       if (tRect.width > 120) {
@@ -1378,7 +1591,7 @@
 
     // 4. Target 4A-2: Thinking for 3s Bar (+ fallback top border corridor on latest AI card when idle)
     const activeThinkingCanvases = new Set();
-    if (suite.thinking === '4A-2') {
+    if (suite.thinking) {
       const tNodes = shell.querySelectorAll('span, div, button, p');
       const seenHosts = new Set();
       for (let i = 0; i < tNodes.length; i++) {
@@ -1420,6 +1633,7 @@
         const aiList = shell.querySelectorAll('[data-testid="agent-response"]');
         if (aiList.length > 0) {
           const latestAi = aiList[aiList.length - 1];
+          if (getComputedStyle(latestAi).position === 'static') latestAi.style.position = 'relative';
           const aRect = latestAi.getBoundingClientRect();
           if (aRect.width > 340 && isRectInBand(aRect, vh, 360)) {
             const stripW = Math.min(300, aRect.width - 270);
@@ -1442,8 +1656,9 @@
     const shell = document.querySelector('.agy-shell');
     if (!suite || !shell) return false;
 
+    const realNow = performance.now();
     const sbVfxEl = document.getElementById('agy-vfx-2f-sidebar');
-    if (!staticOnly && ast.sbTransitionUntil && nowMs < ast.sbTransitionUntil && (!sbVfxEl || sbVfxEl.dataset.drawnOnce === '1')) {
+    if (!staticOnly && ast.sbTransitionUntil && realNow < ast.sbTransitionUntil && (!sbVfxEl || sbVfxEl.dataset.drawnOnce === '1')) {
       return true;
     }
 
@@ -1460,77 +1675,81 @@
     const pulse = 0.94 + 0.08 * Math.sin(ang);
 
     // 1B: User Message Bubbles
-    shell.querySelectorAll('canvas.agy-vfx-1b-user').forEach(c => {
-      if (staticOnly && c.dataset.drawnOnce === '1') return;
-      if (!staticOnly && c.dataset.drawnOnce === '1' && (ast.uiFrameIdx % 2 === 1)) return;
-      const rect = c.getBoundingClientRect();
-      if (c.dataset.drawnOnce === '1' && (rect.width <= 0 || rect.bottom < -36 || rect.top > vh + 36)) return;
-      c.dataset.drawnOnce = '1';
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return;
-      const cw = Number(c.dataset.wCss) || 120;
-      const ch = Number(c.dataset.hCss) || 56;
-      const r = Number(c.dataset.rad) || 14;
-      const pad = 12;
+    if (suite.bubbleUser) {
+      shell.querySelectorAll('canvas.agy-vfx-1b-user').forEach(c => {
+        if (staticOnly && c.dataset.drawnOnce === '1') return;
+        if (!staticOnly && c.dataset.drawnOnce === '1' && (ast.uiFrameIdx % 2 === 1)) return;
+        const rect = c.getBoundingClientRect();
+        if (c.dataset.drawnOnce === '1' && (rect.width <= 0 || rect.bottom < -36 || rect.top > vh + 36)) return;
+        c.dataset.drawnOnce = '1';
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        const cw = Number(c.dataset.wCss) || 120;
+        const ch = Number(c.dataset.hCss) || 56;
+        const r = Number(c.dataset.rad) || 14;
+        const pad = 12;
 
-      ctx.save();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, cw, ch);
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cw, ch);
 
-      const mTR = drawSlimRoundedArcBrush(ctx, pad, pad, cw - pad, ch - pad, r, 'TR', Math.min(34, cw * 0.32), 13, 4.6, nowMs, cw, ch);
-      const mBL = drawSlimRoundedArcBrush(ctx, pad, pad, cw - pad, ch - pad, r, 'BL', Math.min(32, cw * 0.30), 13, 4.4, nowMs + 420, cw, ch);
+        const mTR = drawSlimRoundedArcBrush(ctx, pad, pad, cw - pad, ch - pad, r, 'TR', Math.min(34, cw * 0.32), 13, 4.6, nowMs, cw, ch);
+        const mBL = drawSlimRoundedArcBrush(ctx, pad, pad, cw - pad, ch - pad, r, 'BL', Math.min(32, cw * 0.30), 13, 4.4, nowMs + 420, cw, ch);
 
-      drawPinchedStar(ctx, mTR[0], mTR[1], 10.5, 4.0, 1.1, 1.1, pulse);
-      drawPinchedStar(ctx, mBL[0], mBL[1], 8.5, 3.3, 0.9, 1.0, pulse);
+        drawPinchedStar(ctx, mTR[0], mTR[1], 10.5, 4.0, 1.1, 1.1, pulse);
+        drawPinchedStar(ctx, mBL[0], mBL[1], 8.5, 3.3, 0.9, 1.0, pulse);
 
-      const motes = [[cw - 7, 7, 0.0], [cw - 4, 21, 1.3], [7, ch - 7, 2.5], [19, ch - 5, 3.7]];
-      motes.forEach(([mx0, my0, off], idx) => {
-        const ph = (tSec * 0.42 + off * 0.17) % 1.0;
-        const al = Math.sin(ph * Math.PI) * 0.92;
-        drawDiamondShard(ctx, mx0 + Math.sin(ang + off) * 3.0, my0 - ph * 5.0, 2.1, al, ang + off, idx % 2 === 0);
+        const motes = [[cw - 7, 7, 0.0], [cw - 4, 21, 1.3], [7, ch - 7, 2.5], [19, ch - 5, 3.7]];
+        motes.forEach(([mx0, my0, off], idx) => {
+          const ph = (tSec * 0.42 + off * 0.17) % 1.0;
+          const al = Math.sin(ph * Math.PI) * 0.92;
+          drawDiamondShard(ctx, mx0 + Math.sin(ang + off) * 3.0, my0 - ph * 5.0, 2.1, al, ang + off, idx % 2 === 0);
+        });
+        ctx.restore();
       });
-      ctx.restore();
-    });
+    }
 
     // 1B: AI Response Card Corners (TR, BL, subtle TL)
-    shell.querySelectorAll('canvas.agy-vfx-1b-ai-tr, canvas.agy-vfx-1b-ai-bl, canvas.agy-vfx-1b-ai-tl').forEach(c => {
-      if (staticOnly && c.dataset.drawnOnce === '1') return;
-      if (!staticOnly && c.dataset.drawnOnce === '1' && (ast.uiFrameIdx % 2 === 1)) return;
-      const rect = c.getBoundingClientRect();
-      if (c.dataset.drawnOnce === '1' && (rect.width <= 0 || rect.bottom < -36 || rect.top > vh + 36)) return;
-      c.dataset.drawnOnce = '1';
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return;
-      const cw = Number(c.dataset.wCss) || 150;
-      const ch = Number(c.dataset.hCss) || 84;
-      const pad = 12;
+    if (suite.bubbleAi) {
+      shell.querySelectorAll('canvas.agy-vfx-1b-ai-tr, canvas.agy-vfx-1b-ai-bl, canvas.agy-vfx-1b-ai-tl').forEach(c => {
+        if (staticOnly && c.dataset.drawnOnce === '1') return;
+        if (!staticOnly && c.dataset.drawnOnce === '1' && (ast.uiFrameIdx % 2 === 1)) return;
+        const rect = c.getBoundingClientRect();
+        if (c.dataset.drawnOnce === '1' && (rect.width <= 0 || rect.bottom < -36 || rect.top > vh + 36)) return;
+        c.dataset.drawnOnce = '1';
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        const cw = Number(c.dataset.wCss) || 150;
+        const ch = Number(c.dataset.hCss) || 84;
+        const pad = 12;
 
-      ctx.save();
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, cw, ch);
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cw, ch);
 
-      if (c.classList.contains('agy-vfx-1b-ai-tr')) {
-        const mTR = drawSlimRoundedArcBrush(ctx, -200, pad, cw - pad, 300, 14, 'TR', 102, 38, 5.2, nowMs, cw, ch);
-        drawPinchedStar(ctx, mTR[0], mTR[1], 12.8, 4.8, 1.3, 1.2, pulse);
-        for (let k = 0; k < 3; k++) {
-          const ph = (tSec * 0.4 + k * 0.33) % 1.0;
-          drawDiamondShard(ctx, cw - 7 - k * 14 + Math.sin(ang + k) * 3, pad - 5 - ph * 4, 2.2, Math.sin(ph * Math.PI) * 0.92, ang + k, k !== 1);
+        if (c.classList.contains('agy-vfx-1b-ai-tr')) {
+          const mTR = drawSlimRoundedArcBrush(ctx, -200, pad, cw - pad, 300, 14, 'TR', 102, 38, 5.2, nowMs, cw, ch);
+          drawPinchedStar(ctx, mTR[0], mTR[1], 12.8, 4.8, 1.3, 1.2, pulse);
+          for (let k = 0; k < 3; k++) {
+            const ph = (tSec * 0.4 + k * 0.33) % 1.0;
+            drawDiamondShard(ctx, cw - 7 - k * 14 + Math.sin(ang + k) * 3, pad - 5 - ph * 4, 2.2, Math.sin(ph * Math.PI) * 0.92, ang + k, k !== 1);
+          }
+        } else if (c.classList.contains('agy-vfx-1b-ai-bl')) {
+          const mBL = drawSlimRoundedArcBrush(ctx, pad, -200, 300, ch - pad, 14, 'BL', 96, 36, 4.8, nowMs + 600, cw, ch);
+          drawPinchedStar(ctx, mBL[0], mBL[1], 10.5, 4.0, 1.1, 1.1, pulse);
+          for (let k = 0; k < 3; k++) {
+            const ph = (tSec * 0.4 + k * 0.33 + 0.5) % 1.0;
+            drawDiamondShard(ctx, pad + 8 + k * 14 + Math.cos(ang + k) * 3, ch - 7 + ph * 4, 2.1, Math.sin(ph * Math.PI) * 0.92, -ang + k, k !== 1);
+          }
+        } else {
+          drawSlimRoundedArcBrush(ctx, pad, pad, 300, 300, 14, 'TL', 56, 20, 3.8, nowMs + 900, cw, ch);
         }
-      } else if (c.classList.contains('agy-vfx-1b-ai-bl')) {
-        const mBL = drawSlimRoundedArcBrush(ctx, pad, -200, 300, ch - pad, 14, 'BL', 96, 36, 4.8, nowMs + 600, cw, ch);
-        drawPinchedStar(ctx, mBL[0], mBL[1], 10.5, 4.0, 1.1, 1.1, pulse);
-        for (let k = 0; k < 3; k++) {
-          const ph = (tSec * 0.4 + k * 0.33 + 0.5) % 1.0;
-          drawDiamondShard(ctx, pad + 8 + k * 14 + Math.cos(ang + k) * 3, ch - 7 + ph * 4, 2.1, Math.sin(ph * Math.PI) * 0.92, -ang + k, k !== 1);
-        }
-      } else {
-        drawSlimRoundedArcBrush(ctx, pad, pad, 300, 300, 14, 'TL', 56, 20, 3.8, nowMs + 900, cw, ch);
-      }
-      ctx.restore();
-    });
+        ctx.restore();
+      });
+    }
 
     // 2F: Sidebar Active Conversation Item (GPU-Composited Glide Pill + Compact 252x46 Canvas)
-    if (suite.sidebar === '2F') {
+    if (suite.sidebarGlide || suite.sidebarFrame) {
       const curPath = (typeof location !== 'undefined' && location.pathname) ? location.pathname : '';
       if (!ast.sbScrollerEl || !ast.sbScrollerEl.isConnected) {
         ast.sbScrollerEl = findSidebarScroller(shell);
@@ -1541,16 +1760,16 @@
           shell.querySelectorAll('[data-agy-vfx-sb-host]').forEach(p => { if (p !== liveTarget) p.removeAttribute('data-agy-vfx-sb-host'); });
           liveTarget.setAttribute('data-agy-vfx-sb-host', '1');
           ast.sbActiveRow = liveTarget;
-          syncSidebarIosTargetPosition(liveTarget, ast.sbScrollerEl, true);
+          syncSidebarIosTargetPosition(liveTarget, ast.sbScrollerEl, Boolean(suite.sidebarGlide));
         } else if (liveTarget) {
-          syncSidebarIosTargetPosition(liveTarget, ast.sbScrollerEl, true);
+          syncSidebarIosTargetPosition(liveTarget, ast.sbScrollerEl, Boolean(suite.sidebarGlide));
         }
       }
       ast.sbLastPath = curPath;
     }
 
     const sbVfxC = document.getElementById('agy-vfx-2f-sidebar');
-    if (suite.sidebar === '2F' && sbVfxC && !(staticOnly && sbVfxC.dataset.drawnOnce === '1')) {
+    if (suite.sidebarFrame && sbVfxC && !(staticOnly && sbVfxC.dataset.drawnOnce === '1')) {
       const ctx = sbVfxC.getContext('2d');
       if (ctx) {
         sbVfxC.dataset.drawnOnce = '1';
@@ -1566,7 +1785,6 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, cw, ch);
 
-        // Connecting silver hairlines between U-caps
         ctx.strokeStyle = 'rgba(241, 245, 249, 0.58)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
@@ -1585,11 +1803,9 @@
         drawVariableWidthBoilingPolyline(ctx, leftU, (u) => 4.6 * Math.pow(Math.sin(u * Math.PI), 0.72), nowMs, 1.0, cw, ch);
         drawVariableWidthBoilingPolyline(ctx, rightU, (u) => 4.6 * Math.pow(Math.sin(u * Math.PI), 0.72), nowMs + 600, 1.0, cw, ch);
 
-        // Compact vertical-oriented diamond stars on the U-cap midpoints
         drawPinchedStar(ctx, x0, midY, 5.8 * pulse, 9.5 * pulse, 0.9 * pulse, 1.0, '#ffffff', '#08090d', 0);
         drawPinchedStar(ctx, x1, midY, 5.8 * pulse, 9.5 * pulse, 0.9 * pulse, 1.0, '#ffffff', '#08090d', 0);
 
-        // 4 Symmetrical gliding diamond beads along top & bottom silver rails
         const span = Math.max(20, (x1 - x0) * 0.5 - armH - 8);
         const offX = span * (0.5 + 0.5 * Math.sin(ang));
         for (const bx of [x0 + armH + 8 + offX, x1 - armH - 8 - offX]) {
@@ -1602,7 +1818,7 @@
 
     // 3B-1: Top Header Horizon Seam
     const hdrC = document.getElementById('agy-vfx-3b1-header');
-    if (hdrC && !(staticOnly && hdrC.dataset.drawnOnce === '1')) {
+    if (suite.header && hdrC && !(staticOnly && hdrC.dataset.drawnOnce === '1')) {
       const ctx = hdrC.getContext('2d', { willReadFrequently: true });
       if (ctx) {
         hdrC.dataset.drawnOnce = '1';
@@ -1655,7 +1871,8 @@
     }
 
     // 4A-2: Thinking for 3s 3-Layer Braided Nebula Silk Wave
-    shell.querySelectorAll('canvas.agy-vfx-4a2-thinking').forEach(c => {
+    if (suite.thinking) {
+      shell.querySelectorAll('canvas.agy-vfx-4a2-thinking').forEach(c => {
       if (staticOnly && c.dataset.drawnOnce === '1') return;
       const rect = c.getBoundingClientRect();
       if (c.dataset.drawnOnce === '1' && (rect.width <= 0 || rect.bottom < -24 || rect.top > vh + 24)) return;
@@ -1748,7 +1965,8 @@
         drawDiamondShard(ctx, mx, my, 1.9, Math.sin(ph * Math.PI) * 0.92, ang + m, m % 2 === 0);
       }
       ctx.restore();
-    });
+      });
+    }
     return true;
   }
 
@@ -1972,8 +2190,9 @@
   function renderAvatarVfxFrame(nowMs, staticOnly = false) {
     const ast = getAvatarVfxState();
     if (!ast.enabled && !ast.uiSuite && !ast.hasComposerKatana) return false;
+    const realNow = performance.now();
     const sbVfxEl = document.getElementById('agy-vfx-2f-sidebar');
-    if (!staticOnly && ast.sbTransitionUntil && nowMs < ast.sbTransitionUntil && (!sbVfxEl || sbVfxEl.dataset.drawnOnce === '1')) {
+    if (!staticOnly && ast.sbTransitionUntil && realNow < ast.sbTransitionUntil && (!sbVfxEl || sbVfxEl.dataset.drawnOnce === '1')) {
       return true;
     }
     if (ast.enabled) {
@@ -1982,7 +2201,7 @@
         const est = window.__AGY_EYE_STATE__;
         const mouseX = est ? est.mouseX : -9999;
         const mouseY = est ? est.mouseY : -9999;
-        const recentHover = !staticOnly && est ? ((nowMs - (est.lastMoveTs || 0)) < 4000) : false;
+        const recentHover = !staticOnly && est ? ((realNow - (est.lastMoveTs || 0)) < 4000) : false;
         const isThinking = !staticOnly && Boolean(document.querySelector('.surface-composer button[aria-label*="Stop"], .surface-composer [data-testid*="stop"]'));
         const aiNodes = isThinking ? document.querySelectorAll('.agy-shell [data-testid="agent-response"]') : null;
         const lastAiEl = aiNodes && aiNodes.length ? aiNodes[aiNodes.length - 1] : null;
@@ -2022,7 +2241,7 @@
 
           ctx.save();
           ctx.setTransform(ast.dpr, 0, 0, ast.dpr, 0, 0);
-          drawEclipseKatanaAvatar(ctx, role === 'ai' ? ast.agentClip : ast.userClip, boxPx, r, tSec, role, boost);
+          drawEclipseKatanaAvatar(ctx, role === 'ai' ? ast.agentClip : ast.userClip, boxPx, r, tSec, role, boost, ast.avRadius);
           ctx.restore();
         });
       }
@@ -2030,10 +2249,15 @@
     if (ast.uiSuite) {
       renderUiVfxSuiteFrame(nowMs, staticOnly);
     }
-    if (ast.hasComposerKatana && (staticOnly || !window.__AGY_EYE_RAF__)) {
+    const trKatanaEl = document.getElementById('agy-katana-tr-canvas');
+    if (ast.hasComposerKatana && (staticOnly || !window.__AGY_EYE_RAF__ || !trKatanaEl || trKatanaEl.dataset.drawnOnce !== '1')) {
       const est = window.__AGY_EYE_STATE__;
+      if (est && !staticOnly) {
+        est.starBurst = est.starburstEnabled === false ? 0 : (est.starBurst || 0) * 0.89;
+        if (est.starBurst < 0.004) est.starBurst = 0;
+      }
       drawComposerKatanaCorners(
-        staticOnly ? LITE_STATIC_T : nowMs,
+        nowMs,
         est ? est.smoothDy : 6.0,
         staticOnly ? 0 : (est ? (est.starBurst || 0) : 0),
         staticOnly,
@@ -2045,45 +2269,63 @@
 
   function scheduleLitePaint() {
     const ast = getAvatarVfxState();
-    if (ast.perfMode !== 'lite') return;
+    const isPausedMode = ast.perfMode === 'lite' || ast.vfxSpeed === 0;
+    if (!isPausedMode) return;
     if (!ast.enabled && !ast.uiSuite && !ast.hasComposerKatana) return;
     if (window.__AGY_LITE_PAINT_RAF__) return;
     window.__AGY_LITE_PAINT_RAF__ = requestAnimationFrame(() => {
       window.__AGY_LITE_PAINT_RAF__ = 0;
       const cur = getAvatarVfxState();
-      if (cur.perfMode !== 'lite') return;
+      if (cur.perfMode !== 'lite' && cur.vfxSpeed !== 0) return;
       if (cur.enabled) syncAvatarVfxCanvases();
       if (cur.uiSuite) mountUiVfxSuiteCanvases(true);
-      renderAvatarVfxFrame(LITE_STATIC_T, true);
+      const tPaint = cur.perfMode === 'lite' ? LITE_STATIC_T : advanceVfxClock(cur, performance.now(), true);
+      renderAvatarVfxFrame(tPaint, true);
     });
   }
 
   function startUltraAvLoop() {
     if (window.__AGY_EYE_RAF__ || window.__AGY_AV_RAF__ || document.hidden) return;
+    const initCur = getAvatarVfxState();
+    if (initCur.perfMode === 'lite' || initCur.vfxSpeed === 0) return;
+    initCur.vfxLastRealMs = performance.now();
     const loop = () => {
       const cur = getAvatarVfxState();
-      if (document.hidden || cur.perfMode === 'lite' || window.__AGY_EYE_RAF__ || (!cur.enabled && !cur.uiSuite && !cur.hasComposerKatana)) {
+      if (document.hidden || cur.perfMode === 'lite' || cur.vfxSpeed === 0 || window.__AGY_EYE_RAF__ || (!cur.enabled && !cur.uiSuite && !cur.hasComposerKatana)) {
         window.__AGY_AV_RAF__ = 0;
         return;
       }
-      renderAvatarVfxFrame(performance.now(), false);
+      const vfxNow = advanceVfxClock(cur, performance.now(), false);
+      renderAvatarVfxFrame(vfxNow, false);
       window.__AGY_AV_RAF__ = requestAnimationFrame(loop);
     };
     window.__AGY_AV_RAF__ = requestAnimationFrame(loop);
   }
 
-  function syncAvatarVfxState(st, mainTheme, effectiveUserAvatar, effectiveAgentAvatar, avSize, avAgentSize) {
+  function syncAvatarVfxState(st, mainTheme, effectiveUserAvatar, effectiveAgentAvatar, avSize, avAgentSize, avRadius, resolved) {
     const ast = getAvatarVfxState();
     const prevPerf = ast.lastSyncPerf ?? ast.perfMode;
     const prevDpr = ast.lastSyncDpr ?? ast.dpr;
+    const prevAvRadius = ast.avRadius ?? 50;
+    const prevVfxSpeed = ast.vfxSpeed ?? 100;
     ast.perfMode = st.performanceMode || DEFAULT_PERF_MODE;
-    ast.enabled = Boolean(mainTheme && mainTheme.avatarVfx === 'eclipse_katana' && (effectiveUserAvatar || effectiveAgentAvatar));
-    ast.uiSuite = (mainTheme && mainTheme.uiVfxSuite) ? mainTheme.uiVfxSuite : null;
-    ast.hasComposerKatana = Boolean(mainTheme && (mainTheme.avatarVfx === 'eclipse_katana' || mainTheme.eyeTracking) && st.wpEnabled && st.inputStyle !== 'minimal');
+    ast.enabled = Boolean(resolved.avatar && (effectiveUserAvatar || effectiveAgentAvatar));
+    const hasUi = Boolean(resolved.bubbleUser || resolved.bubbleAi || resolved.sidebarGlide || resolved.sidebarFrame || resolved.header || resolved.thinking);
+    ast.uiSuite = hasUi ? {
+      bubbleUser: resolved.bubbleUser,
+      bubbleAi: resolved.bubbleAi,
+      sidebarGlide: resolved.sidebarGlide,
+      sidebarFrame: resolved.sidebarFrame,
+      header: resolved.header,
+      thinking: resolved.thinking,
+    } : null;
+    ast.hasComposerKatana = Boolean(resolved.composer);
     ast.userSrc = effectiveUserAvatar || '';
     ast.agentSrc = effectiveAgentAvatar || '';
     ast.avSize = avSize;
     ast.avAgentSize = avAgentSize;
+    ast.avRadius = avRadius;
+    ast.vfxSpeed = resolved.vfxSpeed;
     ast.dpr = getEffectiveDpr(ast.perfMode);
     ast.lastSyncPerf = ast.perfMode;
     ast.lastSyncDpr = ast.dpr;
@@ -2095,7 +2337,7 @@
       if (blC) blC.remove();
     }
 
-    if (prevPerf !== ast.perfMode || prevDpr !== ast.dpr) {
+    if (prevPerf !== ast.perfMode || prevDpr !== ast.dpr || prevAvRadius !== ast.avRadius || prevVfxSpeed !== ast.vfxSpeed) {
       document.querySelectorAll('.agy-avatar-vfx-canvas, .agy-ui-vfx-canvas, #agy-katana-tr-canvas, #agy-katana-bl-canvas').forEach(el => {
         delete el.dataset.drawnOnce;
       });
@@ -2107,8 +2349,8 @@
     }
 
     if (ast.enabled) {
-      cachePortraitClip(ast.userSrc, 'user');
-      cachePortraitClip(ast.agentSrc, 'agent');
+      cachePortraitClip(ast.userSrc, 'user', ast.avRadius);
+      cachePortraitClip(ast.agentSrc, 'agent', ast.avRadius);
       syncAvatarVfxCanvases();
     } else {
       document.querySelectorAll('.agy-avatar-vfx-canvas').forEach(el => el.remove());
@@ -2120,12 +2362,16 @@
       document.querySelectorAll('[data-agy-vfx-sb-host]').forEach(el => el.removeAttribute('data-agy-vfx-sb-host'));
     }
 
-    if (ast.perfMode === 'lite') {
+    if (ast.perfMode === 'lite' || ast.vfxSpeed === 0) {
       if (window.__AGY_AV_RAF__) {
         cancelAnimationFrame(window.__AGY_AV_RAF__);
         window.__AGY_AV_RAF__ = 0;
       }
-      scheduleLitePaint();
+      const tStatic = ast.perfMode === 'lite' ? LITE_STATIC_T : advanceVfxClock(ast, performance.now(), true);
+      renderAvatarVfxFrame(tStatic, true);
+      if (!window.__AGY_EYE_RAF__) {
+        scheduleLitePaint();
+      }
       return;
     }
 
@@ -2133,14 +2379,24 @@
       cancelAnimationFrame(window.__AGY_LITE_PAINT_RAF__);
       window.__AGY_LITE_PAINT_RAF__ = 0;
     }
+    renderAvatarVfxFrame(advanceVfxClock(ast, performance.now(), false), false);
     startUltraAvLoop();
   }
 
-  function syncEyeTrackingRig(st, mainTheme, layer, vid, overlayRgb, overlayAlpha) {
+  function syncEyeTrackingRig(st, mainTheme, layer, vid, overlayRgb, overlayAlpha, resolved) {
     const eyeCanvas = layer ? layer.querySelector('#agy-custom-theme-eye-canvas') : null;
-    if (st.performanceMode === 'lite' || !eyeCanvas || !vid || !st.wpEnabled || st.customWp || !mainTheme.eyeTracking || !mainTheme.eyeScleraMask) {
-      stopEyeTrackingRig(st.performanceMode !== 'lite');
+    const wantEye = resolved ? resolved.eyeTracking : Boolean(mainTheme.eyeTracking && mainTheme.eyeScleraMask);
+    if (st.performanceMode === 'lite' || !eyeCanvas || !vid || !st.wpEnabled || !wantEye || !mainTheme.eyeScleraMask) {
+      stopEyeTrackingRig(false);
       if (eyeCanvas) eyeCanvas.style.display = 'none';
+      const astFb = getAvatarVfxState();
+      if (st.performanceMode !== 'lite' && (astFb.enabled || astFb.uiSuite || astFb.hasComposerKatana)) {
+        if (astFb.vfxSpeed > 0) {
+          startUltraAvLoop();
+        } else {
+          renderAvatarVfxFrame(advanceVfxClock(astFb, performance.now(), true), true);
+        }
+      }
       return;
     }
     eyeCanvas.style.display = 'block';
@@ -2172,11 +2428,19 @@
       lastNBright: 48,
       lastYLash: 73.0,
       overlayRgb: '6, 7, 10',
-      overlayAlpha: 0
+      overlayAlpha: 0,
+      starburstEnabled: true,
+      sensitivity: 100
     };
     const est = window.__AGY_EYE_STATE__;
     est.overlayRgb = overlayRgb || mainTheme.overlayRgb || '6, 7, 10';
     est.overlayAlpha = Number.isFinite(overlayAlpha) ? overlayAlpha : 0;
+    est.starburstEnabled = resolved ? resolved.eyeStarburst : st.eyeStarburstMode !== false;
+    est.sensitivity = resolved ? resolved.eyeSensitivity : (Number.isFinite(Number(st.eyeSensitivity)) ? Number(st.eyeSensitivity) : 100);
+    if (!est.starburstEnabled) {
+      est.starBurst = 0;
+      est.shockRing = 0;
+    }
     if (!est.profBuf) est.profBuf = new Float32Array(105);
     if (!est.scoreBuf) est.scoreBuf = new Float32Array(21);
     est.lastVidTime = -1;
@@ -2251,11 +2515,17 @@
         targetY = Math.cos(now * 0.0006) * 1.0;
       }
 
+      const sensScale = Math.max(0, Math.min(1.5, (Number.isFinite(est.sensitivity) ? est.sensitivity : 100) / 100));
+      targetX = Math.max(-22.0, Math.min(22.0, targetX * sensScale));
+      targetY = Math.max(-9.8, Math.min(9.8, targetY * sensScale));
+
       est.curX += (targetX - est.curX) * lerpSpeed;
       est.curY += (targetY - est.curY) * lerpSpeed;
-      est.starBurst = (est.starBurst || 0) * 0.89;
+      est.starBurst = est.starburstEnabled === false ? 0 : (est.starBurst || 0) * 0.89;
       if (est.starBurst < 0.004) est.starBurst = 0;
-      if (est.shockRing > 0) {
+      if (est.starburstEnabled === false) {
+        est.shockRing = 0;
+      } else if (est.shockRing > 0) {
         est.shockRing += 0.044;
         if (est.shockRing > 1.0) est.shockRing = 0;
       }
@@ -2595,15 +2865,17 @@
       }
 
       const astNow = getAvatarVfxState();
+      const vfxStatic = astNow.vfxSpeed === 0;
+      const vfxNow = advanceVfxClock(astNow, now, vfxStatic);
       if (astNow.hasComposerKatana) {
-        drawComposerKatanaCorners(now, dyEst, est.starBurst || 0, false, astNow.dpr || 1.5);
+        drawComposerKatanaCorners(vfxNow, dyEst, vfxStatic ? 0 : (est.starBurst || 0), vfxStatic, astNow.dpr || 1.5);
       }
 
       if (window.__AGY_AV_RAF__) {
         cancelAnimationFrame(window.__AGY_AV_RAF__);
         window.__AGY_AV_RAF__ = 0;
       }
-      renderAvatarVfxFrame(now, false);
+      renderAvatarVfxFrame(vfxNow, vfxStatic);
 
       return true;
     };
@@ -2627,7 +2899,16 @@
   }
 
   function applyTheme(overrides = {}) {
-    const st = { ...getState(), ...overrides };
+    const safeOverrides = sanitizeOverrides(overrides);
+    const st = { ...getState(), ...safeOverrides };
+    if (safeOverrides.showUserAvatar === true && st.userAvatar === 'none') {
+      st.userAvatar = '';
+      safeOverrides.userAvatar = '';
+    }
+    if (safeOverrides.showAgentAvatar === true && st.agentAvatar === 'none') {
+      st.agentAvatar = '';
+      safeOverrides.agentAvatar = '';
+    }
     try {
       localStorage.setItem(STORAGE_THEME, st.themeName);
       localStorage.setItem(STORAGE_BUBBLE, st.bubbleName);
@@ -2635,36 +2916,40 @@
       localStorage.setItem(STORAGE_DIMMING, String(st.dimming));
       localStorage.setItem(STORAGE_WP_ENABLED, String(st.wpEnabled));
       localStorage.setItem(STORAGE_PERF_MODE, st.performanceMode);
-      if (overrides.customWp !== undefined) {
-        localStorage.setItem(STORAGE_CUSTOM_WP, overrides.customWp);
-      }
-      if (overrides.userAvatar !== undefined) {
-        localStorage.setItem(STORAGE_USER_AVATAR, overrides.userAvatar);
-      }
-      if (overrides.agentAvatar !== undefined) {
-        localStorage.setItem(STORAGE_AGENT_AVATAR, overrides.agentAvatar);
-      }
-      if (overrides.glassBlur !== undefined) {
-        localStorage.setItem(STORAGE_GLASS_BLUR, String(overrides.glassBlur));
-      }
-      if (overrides.avatarSize !== undefined) {
-        localStorage.setItem(STORAGE_AVATAR_SIZE, String(overrides.avatarSize));
-      }
-      if (overrides.avatarRadius !== undefined) {
-        localStorage.setItem(STORAGE_AVATAR_RADIUS, String(overrides.avatarRadius));
-      }
-      if (overrides.inputOpacity !== undefined) {
-        if (overrides.inputOpacity === null) localStorage.removeItem(STORAGE_INPUT_OPACITY);
-        else localStorage.setItem(STORAGE_INPUT_OPACITY, String(overrides.inputOpacity));
-      }
-      if (overrides.userBubbleOpacity !== undefined) {
-        if (overrides.userBubbleOpacity === null) localStorage.removeItem(STORAGE_USER_BUBBLE_OPACITY);
-        else localStorage.setItem(STORAGE_USER_BUBBLE_OPACITY, String(overrides.userBubbleOpacity));
-      }
-      if (overrides.aiBubbleOpacity !== undefined) {
-        if (overrides.aiBubbleOpacity === null) localStorage.removeItem(STORAGE_AI_BUBBLE_OPACITY);
-        else localStorage.setItem(STORAGE_AI_BUBBLE_OPACITY, String(overrides.aiBubbleOpacity));
-      }
+      const saveOpt = (val, key, lsKey) => {
+        if (safeOverrides[key] === undefined) return;
+        if (val === null) localStorage.removeItem(lsKey);
+        else localStorage.setItem(lsKey, String(val));
+      };
+      if (safeOverrides.customWp !== undefined) localStorage.setItem(STORAGE_CUSTOM_WP, st.customWp);
+      if (safeOverrides.userAvatar !== undefined) localStorage.setItem(STORAGE_USER_AVATAR, st.userAvatar);
+      if (safeOverrides.agentAvatar !== undefined) localStorage.setItem(STORAGE_AGENT_AVATAR, st.agentAvatar);
+      if (safeOverrides.showUserAvatar !== undefined) localStorage.setItem(STORAGE_SHOW_USER_AVATAR, String(st.showUserAvatar));
+      if (safeOverrides.showAgentAvatar !== undefined) localStorage.setItem(STORAGE_SHOW_AGENT_AVATAR, String(st.showAgentAvatar));
+      if (safeOverrides.glassBlur !== undefined) localStorage.setItem(STORAGE_GLASS_BLUR, String(st.glassBlur));
+      if (safeOverrides.avatarSize !== undefined) localStorage.setItem(STORAGE_AVATAR_SIZE, String(st.avatarSize));
+      if (safeOverrides.avatarRadius !== undefined) localStorage.setItem(STORAGE_AVATAR_RADIUS, String(st.avatarRadius));
+      saveOpt(st.inputOpacity, 'inputOpacity', STORAGE_INPUT_OPACITY);
+      saveOpt(st.userBubbleOpacity, 'userBubbleOpacity', STORAGE_USER_BUBBLE_OPACITY);
+      saveOpt(st.aiBubbleOpacity, 'aiBubbleOpacity', STORAGE_AI_BUBBLE_OPACITY);
+      saveOpt(st.chromeOpacity, 'chromeOpacity', STORAGE_CHROME_OPACITY);
+      saveOpt(st.sidePanelOpacity, 'sidePanelOpacity', STORAGE_SIDE_PANEL_OPACITY);
+      if (safeOverrides.glowIntensity !== undefined) localStorage.setItem(STORAGE_GLOW_INTENSITY, String(st.glowIntensity));
+      if (safeOverrides.unifiedGlassMode !== undefined) localStorage.setItem(STORAGE_UNIFIED_GLASS, String(st.unifiedGlassMode));
+      if (safeOverrides.videoEnabled !== undefined) localStorage.setItem(STORAGE_VIDEO_ENABLED, String(st.videoEnabled));
+      if (safeOverrides.videoSpeed !== undefined) localStorage.setItem(STORAGE_VIDEO_SPEED, String(st.videoSpeed));
+      if (safeOverrides.eyeTrackingMode !== undefined) localStorage.setItem(STORAGE_EYE_TRACKING, String(st.eyeTrackingMode));
+      if (safeOverrides.eyeStarburstMode !== undefined) localStorage.setItem(STORAGE_EYE_STARBURST, String(st.eyeStarburstMode));
+      if (safeOverrides.eyeSensitivity !== undefined) localStorage.setItem(STORAGE_EYE_SENSITIVITY, String(st.eyeSensitivity));
+      if (safeOverrides.vfxAvatar !== undefined) localStorage.setItem(STORAGE_VFX_AVATAR, String(st.vfxAvatar));
+      if (safeOverrides.vfxBubbleUser !== undefined) localStorage.setItem(STORAGE_VFX_BUBBLE_USER, String(st.vfxBubbleUser));
+      if (safeOverrides.vfxBubbleAi !== undefined) localStorage.setItem(STORAGE_VFX_BUBBLE_AI, String(st.vfxBubbleAi));
+      if (safeOverrides.vfxSidebarGlide !== undefined) localStorage.setItem(STORAGE_VFX_SIDEBAR_GLIDE, String(st.vfxSidebarGlide));
+      if (safeOverrides.vfxSidebarFrame !== undefined) localStorage.setItem(STORAGE_VFX_SIDEBAR_FRAME, String(st.vfxSidebarFrame));
+      if (safeOverrides.vfxHeader !== undefined) localStorage.setItem(STORAGE_VFX_HEADER, String(st.vfxHeader));
+      if (safeOverrides.vfxThinking !== undefined) localStorage.setItem(STORAGE_VFX_THINKING, String(st.vfxThinking));
+      if (safeOverrides.vfxComposer !== undefined) localStorage.setItem(STORAGE_VFX_COMPOSER, String(st.vfxComposer));
+      if (safeOverrides.vfxSpeed !== undefined) localStorage.setItem(STORAGE_VFX_SPEED, String(st.vfxSpeed));
     } catch (e) {}
 
     if (window.agySaveThemeConfig) {
@@ -2676,8 +2961,37 @@
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
     const bubbleTheme = THEMES[st.bubbleName] || mainTheme;
     const isLite = st.performanceMode === 'lite';
-    const willUseVideo = Boolean(!isLite && st.wpEnabled && !st.customWp && mainTheme.videoWallpaper);
-    const rawWp = st.customWp || ((isLite || willUseVideo) ? (mainTheme.liteWallpaper || mainTheme.wallpaper) : mainTheme.wallpaper) || '';
+    const rawHasVideoAsset = Boolean(!st.customWp ? mainTheme.videoWallpaper : (st.customWp.startsWith('data:video/') || /\.(mp4|webm)(\?|$)/i.test(st.customWp)));
+    const hasEyeAssets = Boolean(!st.customWp && mainTheme.eyeTracking && mainTheme.eyeScleraMask);
+    const resolvedVideo = Boolean(!isLite && st.wpEnabled && rawHasVideoAsset && resolveAutoToggle(st.videoEnabled, rawHasVideoAsset));
+    const resolvedEye = Boolean(resolvedVideo && hasEyeAssets && resolveAutoToggle(st.eyeTrackingMode, hasEyeAssets));
+
+    const autoBubbleUser = Boolean(bubbleTheme.uiVfxSuite && bubbleTheme.uiVfxSuite.bubble === '1B');
+    const autoBubbleAi = Boolean(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.bubble === '1B');
+    const autoSb2f = Boolean(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.sidebar === '2F');
+    const autoHeader3b1 = Boolean(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.header === '3B-1');
+    const autoThinking4a2 = Boolean(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.thinking === '4A-2');
+    const autoComposerKatana = Boolean((bubbleTheme.avatarVfx === 'eclipse_katana' || bubbleTheme.eyeTracking) && st.inputStyle !== 'minimal' && st.inputStyle !== 'double_gold');
+    const autoAvatarVfx = Boolean(mainTheme && mainTheme.avatarVfx === 'eclipse_katana');
+
+    const resolved = {
+      unifiedGlass: resolveAutoToggle(st.unifiedGlassMode, Boolean(mainTheme.unifiedGlass)),
+      video: resolvedVideo,
+      eyeTracking: resolvedEye,
+      eyeStarburst: st.eyeStarburstMode !== false,
+      eyeSensitivity: st.eyeSensitivity,
+      avatar: resolveAutoToggle(st.vfxAvatar, autoAvatarVfx),
+      bubbleUser: resolveAutoToggle(st.vfxBubbleUser, autoBubbleUser),
+      bubbleAi: resolveAutoToggle(st.vfxBubbleAi, autoBubbleAi),
+      sidebarGlide: resolveAutoToggle(st.vfxSidebarGlide, autoSb2f),
+      sidebarFrame: resolveAutoToggle(st.vfxSidebarFrame, autoSb2f),
+      header: resolveAutoToggle(st.vfxHeader, autoHeader3b1),
+      thinking: resolveAutoToggle(st.vfxThinking, autoThinking4a2),
+      composer: resolveAutoToggle(st.vfxComposer, autoComposerKatana),
+      vfxSpeed: isLite ? 0 : st.vfxSpeed,
+    };
+
+    const rawWp = st.customWp || ((isLite || resolved.video) ? (mainTheme.liteWallpaper || mainTheme.wallpaper) : mainTheme.wallpaper) || '';
     const wpUrl = resolveAssetUrl(rawWp);
 
     const astSync = getAvatarVfxState();
@@ -2685,7 +2999,8 @@
     const prevDpr = astSync.dpr;
     astSync.perfMode = st.performanceMode;
     astSync.dpr = getEffectiveDpr(st.performanceMode);
-    astSync.hasComposerKatana = Boolean(mainTheme && (mainTheme.avatarVfx === 'eclipse_katana' || mainTheme.eyeTracking) && st.wpEnabled && st.inputStyle !== 'minimal');
+    astSync.hasComposerKatana = resolved.composer;
+    astSync.vfxSpeed = resolved.vfxSpeed;
     if (prevPerf !== astSync.perfMode || prevDpr !== astSync.dpr) {
       document.querySelectorAll('.agy-avatar-vfx-canvas, .agy-ui-vfx-canvas, #agy-katana-tr-canvas, #agy-katana-bl-canvas').forEach(el => {
         delete el.dataset.drawnOnce;
@@ -2702,22 +3017,27 @@
       document.head.appendChild(styleEl);
     }
 
+    const glowPct = st.glowIntensity;
+    const mainGlow = scaleColorAlpha(mainTheme.glow, glowPct);
+    const mainSecGlow = mainTheme.secondaryGlow ? scaleColorAlpha(mainTheme.secondaryGlow, glowPct) : '';
+    const bubbleGlow = scaleColorAlpha(bubbleTheme.glow, glowPct);
+
     const overlayAlpha = mainTheme.clearBackdrop
       ? Math.min(0.92, Math.max(0.0, ((st.dimming - 10) / 82) * 0.85))
       : Math.min(0.92, Math.max(0.12, (st.dimming / 100) * 0.78));
     const overlayRgb = mainTheme.overlayRgb || '10, 7, 6';
     const bgPosition = mainTheme.bgPosition || 'center center';
-    const secondaryGlowStop = mainTheme.secondaryGlow
-      ? `, radial-gradient(circle at 22% 72%, ${mainTheme.secondaryGlow} 0%, transparent 55%)`
+    const secondaryGlowStop = mainSecGlow
+      ? `, radial-gradient(circle at 22% 72%, ${mainSecGlow} 0%, transparent 55%)`
       : '';
 
     let bgLayers = '';
     if (wpUrl) {
       bgLayers = mainTheme.clearBackdrop
         ? `linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%), url("${wpUrl}")`
-        : `radial-gradient(circle at 75% 40%, ${mainTheme.glow} 0%, transparent 65%)${secondaryGlowStop}, linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha * 0.85}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%), url("${wpUrl}")`;
+        : `radial-gradient(circle at 75% 40%, ${mainGlow} 0%, transparent 65%)${secondaryGlowStop}, linear-gradient(180deg, rgba(${overlayRgb}, ${overlayAlpha * 0.85}) 0%, rgba(${overlayRgb}, ${overlayAlpha}) 100%), url("${wpUrl}")`;
     } else {
-      bgLayers = mainTheme.pureBg || `radial-gradient(circle at 75% 30%, ${mainTheme.glow} 0%, transparent 60%), linear-gradient(160deg, rgba(${overlayRgb}, 0.96) 0%, #070910 100%)`;
+      bgLayers = mainTheme.pureBg || `radial-gradient(circle at 75% 30%, ${mainGlow} 0%, transparent 60%), linear-gradient(160deg, rgba(${overlayRgb}, 0.96) 0%, #070910 100%)`;
     }
 
     const wpCss = st.wpEnabled ? `
@@ -2806,7 +3126,7 @@
       }
     `;
 
-    syncVideoWallpaper(st, mainTheme, overlayRgb, overlayAlpha, bgPosition);
+    syncVideoWallpaper(st, mainTheme, overlayRgb, overlayAlpha, bgPosition, resolved);
 
     const defaultCornerSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M2 20 L2 6 Q2 2 6 2 L20 2' stroke='%23fbbf24' stroke-width='1.5' fill='none' opacity='0.65'/%3E%3Ccircle cx='6' cy='6' r='2' fill='%23fbbf24' opacity='0.75'/%3E%3C/svg%3E";
     const cornerFiligreeUrl = bubbleTheme.cornerSvg || defaultCornerSvg;
@@ -2937,7 +3257,8 @@
         ? 'linear-gradient(135deg, #f59e0b 0%, rgba(217, 119, 6, 0.35) 50%, #fbbf24 100%)'
         : bubbleTheme.frameBg;
 
-    const sidebarBg = mainTheme.sidebarBg || 'rgba(14, 10, 8, 0.68)';
+    const sidebarBg = scaleCssBgAlpha(mainTheme.sidebarBg || 'rgba(14, 10, 8, 0.68)', st.chromeOpacity);
+    const headerBgEff = mainTheme.headerBg ? scaleCssBgAlpha(mainTheme.headerBg, st.chromeOpacity) : '';
     const sidebarHoverBg = mainTheme.sidebarHoverBg || 'rgba(255, 255, 255, 0.08)';
     const btnBg = mainTheme.btnBg || 'rgba(48, 30, 22, 0.62)';
     const modalBg = mainTheme.modalBg || 'rgba(14, 12, 12, 0.96)';
@@ -2955,17 +3276,45 @@
     const pillBorder = mainTheme.pillBorder || (isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(255, 255, 255, 0.16)');
     const preCodeBg = isLight ? `rgba(${overlayRgb}, 0.72)` : `rgba(${overlayRgb}, 0.56)`;
 
-    const effectiveUserAvatar = resolveAssetUrl(st.userAvatar === 'none' ? '' : (st.userAvatar || mainTheme.userAvatar || ''));
-    const effectiveAgentAvatar = resolveAssetUrl(st.agentAvatar === 'none' ? '' : (st.agentAvatar || mainTheme.agentAvatar || ''));
+    const effectiveUserAvatar = (st.showUserAvatar === false || st.userAvatar === 'none')
+      ? ''
+      : resolveAssetUrl(st.userAvatar || mainTheme.userAvatar || '');
+    const effectiveAgentAvatar = (st.showAgentAvatar === false || st.agentAvatar === 'none')
+      ? ''
+      : resolveAssetUrl(st.agentAvatar || mainTheme.agentAvatar || '');
     const avSize = Math.min(52, Math.max(22, Number(st.avatarSize) || 32));
     const avAgentSize = Math.max(22, avSize - 2);
     const avRadius = Math.min(50, Math.max(0, Number.isFinite(Number(st.avatarRadius)) ? Number(st.avatarRadius) : 50));
-    const useAvatarVfx = Boolean(mainTheme.avatarVfx === 'eclipse_katana');
+    const useAvatarVfx = resolved.avatar;
+    const compBorderColor = st.inputStyle === 'double_gold'
+      ? 'rgba(251, 191, 36, 0.78)'
+      : (bubbleTheme.borderColor || mainTheme.borderColor || 'rgba(248, 250, 252, 0.45)');
+    const compBoxShadow = st.inputStyle === 'double_gold'
+      ? (glowPct > 0 ? `0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px rgba(245, 158, 11, ${(0.35 * Math.min(1.5, glowPct / 100)).toFixed(3)})` : '0 6px 24px rgba(0, 0, 0, 0.5)')
+      : (glowPct > 0 ? `0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${bubbleGlow}` : '0 6px 24px rgba(0, 0, 0, 0.5)');
 
     const avatarCss = `
+      .agy-shell [data-testid="user-message"],
+      .agy-shell [data-testid="agent-response"] {
+        position: relative !important;
+      }
+      .agy-shell [data-testid="user-message"]:has(> .agy-avatar-vfx-canvas),
+      .agy-shell [data-testid="user-message"]:has(> .agy-ui-vfx-canvas),
+      .agy-shell .agy-user-bubble-frame:has(> .agy-ui-vfx-canvas),
+      .agy-shell [data-testid="agent-response"]:has(> .agy-avatar-vfx-canvas),
+      .agy-shell [data-testid="agent-response"]:has(> .agy-ui-vfx-canvas) {
+        overflow: visible !important;
+      }
+      .agy-shell [data-agy-vfx-sb-host="1"] {
+        position: relative !important;
+        overflow: visible !important;
+      }
+      .surface-composer:has(#agy-katana-tr-canvas),
+      .surface-composer:has(#agy-katana-bl-canvas) {
+        overflow: visible !important;
+      }
       ${effectiveUserAvatar ? `
       .agy-shell [data-testid="user-message"] {
-        position: relative !important;
         padding-right: ${avSize + (useAvatarVfx ? 20 : 10)}px !important;
       }
       .agy-shell [data-testid="user-message"]::after {
@@ -2980,7 +3329,7 @@
         background-size: cover;
         background-position: center;
         border: 1.5px solid ${mainTheme.primary};
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), 0 0 8px ${mainTheme.glow};
+        box-shadow: ${glowPct > 0 ? `0 2px 10px rgba(0, 0, 0, 0.4), 0 0 8px ${mainGlow}` : '0 2px 10px rgba(0, 0, 0, 0.4)'};
         pointer-events: none;
       }
       .agy-shell [data-testid="user-message"]:has(> .agy-avatar-vfx-canvas)::after {
@@ -2989,19 +3338,8 @@
       ` : ''}
       ${effectiveAgentAvatar ? `
       .agy-shell [data-testid="agent-response"] {
-        position: relative !important;
         padding-left: ${avAgentSize + (useAvatarVfx ? 28 : 22)}px !important;
         min-height: ${avAgentSize + 20}px !important;
-      }
-      .agy-shell [data-testid="agent-response"]:has(> .agy-avatar-vfx-canvas),
-      .agy-shell [data-testid="agent-response"]:has(> .agy-ui-vfx-canvas),
-      .agy-shell [data-testid="user-message"]:has(> .agy-ui-vfx-canvas),
-      .agy-shell .agy-user-bubble-frame:has(> .agy-ui-vfx-canvas) {
-        overflow: visible !important;
-      }
-      .agy-shell [data-agy-vfx-sb-host="1"] {
-        position: relative !important;
-        overflow: visible !important;
       }
       .agy-shell [data-testid="agent-response"]::before {
         content: "";
@@ -3015,7 +3353,7 @@
         background-size: cover;
         background-position: center;
         border: 1.5px solid ${mainTheme.secondary || mainTheme.primary};
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), 0 0 8px ${mainTheme.secondaryGlow || mainTheme.glow};
+        box-shadow: ${glowPct > 0 ? `0 2px 10px rgba(0, 0, 0, 0.4), 0 0 8px ${mainSecGlow || mainGlow}` : '0 2px 10px rgba(0, 0, 0, 0.4)'};
         pointer-events: none;
       }
       .agy-shell [data-testid="agent-response"]:has(> .agy-avatar-vfx-canvas)::before {
@@ -3138,19 +3476,21 @@
       }
     ` : '';
 
-    const useUnifiedGlass = Boolean(st.wpEnabled && wpUrl && mainTheme.unifiedGlass);
+    const useUnifiedGlass = Boolean(st.wpEnabled && wpUrl && resolved.unifiedGlass);
     if (useUnifiedGlass && typeof syncShellMetrics === 'function') {
       syncShellMetrics();
     }
     if (useUnifiedGlass) {
       const effectiveBlur = Number.isFinite(st.glassBlur) ? `${st.glassBlur}px` : (mainTheme.headerBlur || '3px');
-      syncPrebakedGlass(wpUrl, overlayRgb, overlayAlpha, mainTheme.headerBg || '', effectiveBlur);
+      syncPrebakedGlass(wpUrl, overlayRgb, overlayAlpha, headerBgEff || '', effectiveBlur);
     } else {
       syncPrebakedGlass(null);
     }
 
-    const sidePanelBgColor = mainTheme.aiCardBg || `rgba(${overlayRgb}, 0.72)`;
-    const sidePanelCss = st.wpEnabled ? `
+    const rawSidePanelBg = mainTheme.aiCardBg || `rgba(${overlayRgb}, 0.72)`;
+    const sidePanelBgColor = scaleCssBgAlpha(rawSidePanelBg, st.sidePanelOpacity);
+    const effSideOp = st.sidePanelOpacity !== null ? st.sidePanelOpacity : getMeanCssAlphaPct(rawSidePanelBg, 72);
+    const sidePanelCss = `
       /* Frosted pre-baked glass + dark/light reading scrim for right-side Artifact / Text / Diff split panels */
       body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-body="true"]:not([data-has-browser-hole="true"]):not(:has([data-browser-hole]:not([data-browser-hole="false"]))) {
         background-color: ${sidePanelBgColor} !important;
@@ -3159,11 +3499,11 @@
         background-size: 100% 100%, var(--agy-glass-w, 100vw) var(--agy-glass-h, 100vh) !important;
         background-position: 0 0, calc(var(--agy-glass-x, 0px) - var(--agy-side-l, 0px)) calc(var(--agy-glass-y, 0px) - var(--agy-side-t, 0px)) !important;
         background-repeat: no-repeat !important;
-        ` : ''}
-        ${isLight ? `color: ${uiInk} !important;` : ''}
+        ` : 'background-image: none !important;'}
+        ${isLight ? `color: ${uiInk} !important;` : (effSideOp < 45 ? 'text-shadow: 0 1px 3px rgba(0, 0, 0, 0.88);' : '')}
         backdrop-filter: none !important;
         border-left: 1px solid ${mainTheme.aiCardBorder || (isLight ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.14)')} !important;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+        box-shadow: ${effSideOp <= 5 ? 'none' : 'inset 0 1px 0 rgba(255, 255, 255, 0.04)'} !important;
       }
       body:not([data-has-browser-hole="true"]) .agy-shell [data-side-panel-body="true"]:not([data-has-browser-hole="true"]):not(:has([data-browser-hole]:not([data-browser-hole="false"]))) pre {
         background: ${preCodeBg} !important;
@@ -3174,9 +3514,9 @@
         ${isLight ? `color: ${uiInk} !important;` : ''}
         text-shadow: ${isLight ? 'none' : '0 1px 6px rgba(0, 0, 0, 0.85)'};
       }
-    ` : '';
+    `;
 
-    const headerCss = mainTheme.headerBg ? `
+    const headerCss = headerBgEff ? `
       /* Frosted top titlebar & seamless L-shaped unified glass (zero live backdrop-filter) */
       ${useUnifiedGlass ? `
       .agy-shell {
@@ -3199,7 +3539,7 @@
         bottom: 0;
         z-index: 1;
         pointer-events: none;
-        background-color: ${mainTheme.headerBg};
+        background-color: ${headerBgEff};
         background-image: var(--agy-l-glass-bg, none);
         background-size: var(--agy-glass-w, 100vw) var(--agy-glass-h, 100vh);
         background-position: var(--agy-glass-x, 0px) calc(var(--agy-glass-y, 0px) - var(--agy-hdr-h, 75px));
@@ -3215,7 +3555,7 @@
         height: var(--agy-hdr-h, 75px);
         z-index: 1;
         pointer-events: none;
-        background-color: ${mainTheme.headerBg};
+        background-color: ${headerBgEff};
         background-image: var(--agy-l-glass-bg, none);
         background-size: var(--agy-glass-w, 100vw) var(--agy-glass-h, 100vh);
         background-position: var(--agy-glass-x, 0px) var(--agy-glass-y, 0px);
@@ -3223,14 +3563,14 @@
         backdrop-filter: none !important;
       }
       body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] > div:first-of-type {
-        background-color: ${mainTheme.headerBg} !important;
+        background-color: ${headerBgEff} !important;
         background-image: var(--agy-l-glass-bg, none) !important;
         background-size: var(--agy-glass-w, 100vw) var(--agy-glass-h, 100vh) !important;
         background-position: var(--agy-glass-x, 0px) var(--agy-glass-y, 0px) !important;
         background-repeat: no-repeat !important;
       }
       body[data-has-browser-hole="true"] .agy-shell[data-agy-hole-active="1"] [class*="@container/titlebar"] {
-        background-color: ${mainTheme.headerBg} !important;
+        background-color: ${headerBgEff} !important;
         background-image: var(--agy-l-glass-bg, none) !important;
         background-size: var(--agy-glass-w, 100vw) var(--agy-glass-h, 100vh) !important;
         background-position: calc(var(--agy-glass-x, 0px) - var(--agy-sidebar-w, 256px)) calc(var(--agy-glass-y, 0px) - 35px) !important;
@@ -3243,7 +3583,7 @@
       }
       ` : `
       .agy-shell [class*="@container/titlebar"] {
-        background: ${mainTheme.headerBg} !important;
+        background: ${headerBgEff} !important;
         backdrop-filter: none !important;
         border-bottom: 1px solid ${mainTheme.headerBorder || 'rgba(56, 189, 248, 0.15)'} !important;
       }
@@ -3298,8 +3638,8 @@
       .agy-shell .bg-sidebar a:hover {
         background: ${sidebarHoverBg} !important;
       }
-      ${(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.sidebar === '2F') ? `
-      /* iPhone / iOS GPU-Composited Sidebar Tab Sliding Pill & 2F Frame (Zero Live Blur) */
+      ${resolved.sidebarGlide ? `
+      /* iPhone / iOS GPU-Composited Sidebar Tab Sliding Pill (Zero Live Blur) */
       .agy-shell #agy-ios-sidebar-pill {
         position: absolute !important;
         left: 0 !important;
@@ -3312,15 +3652,26 @@
         transition: transform 0.32s cubic-bezier(0.20, 0.96, 0.28, 1.0), opacity 0.18s ease !important;
         will-change: transform !important;
       }
+      .agy-shell .agy-sidebar-row[data-agy-ios-pressed="1"],
+      .agy-shell .agy-sidebar-row:active {
+        transform: scale(0.968) !important;
+        transition: transform 0.08s cubic-bezier(0.32, 0.72, 0, 1) !important;
+      }
+      .agy-shell .agy-sidebar-row:not([data-agy-vfx-sb-host="1"]):hover {
+        transform: translateX(2.5px);
+      }
+      ` : ''}
+      ${resolved.sidebarFrame ? `
       .agy-shell #agy-vfx-2f-sidebar {
         position: absolute !important;
         left: -6px !important;
         top: -7px !important;
         z-index: 6 !important;
         pointer-events: none !important;
-        transition: transform 0.32s cubic-bezier(0.20, 0.96, 0.28, 1.0), opacity 0.18s ease !important;
-        will-change: transform !important;
+        ${resolved.sidebarGlide ? 'transition: transform 0.32s cubic-bezier(0.20, 0.96, 0.28, 1.0), opacity 0.18s ease !important; will-change: transform !important;' : 'transition: none !important;'}
       }
+      ` : ''}
+      ${(resolved.sidebarGlide || resolved.sidebarFrame) ? `
       .agy-shell .agy-sidebar-row {
         position: relative !important;
         z-index: 2 !important;
@@ -3333,14 +3684,6 @@
         background: transparent !important;
         background-color: transparent !important;
         --row-bg: transparent !important;
-      }
-      .agy-shell .agy-sidebar-row[data-agy-ios-pressed="1"],
-      .agy-shell .agy-sidebar-row:active {
-        transform: scale(0.968) !important;
-        transition: transform 0.08s cubic-bezier(0.32, 0.72, 0, 1) !important;
-      }
-      .agy-shell .agy-sidebar-row:not([data-agy-vfx-sb-host="1"]):hover {
-        transform: translateX(2.5px);
       }
       .agy-shell .agy-sidebar-row[data-agy-vfx-sb-host="1"] span,
       .agy-shell .agy-sidebar-row[data-agy-vfx-sb-host="1"] div {
@@ -3365,7 +3708,7 @@
       .agy-user-bubble-frame {
         background: ${bubbleTheme.frameBg} !important;
         border-radius: ${bubbleTheme.isScroll ? '6px' : '14px'} !important;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px ${bubbleTheme.glow} !important;
+        box-shadow: ${glowPct > 0 ? `0 4px 18px rgba(0, 0, 0, 0.45), 0 0 12px ${bubbleGlow}` : '0 4px 18px rgba(0, 0, 0, 0.45)'} !important;
         position: relative !important;
         overflow: visible !important;
         padding: 1.2px !important;
@@ -3399,7 +3742,7 @@
       .agy-user-bubble * {
         color: ${bubbleTheme.textColor} !important;
       }
-      ${(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.bubble === '1B') ? `
+      ${resolved.bubbleUser ? `
       .agy-user-bubble-frame::before,
       .agy-user-bubble-frame::after {
         display: none !important;
@@ -3421,10 +3764,10 @@
       /* Translucent Double-Border Input Composer */
       .surface-composer {
         background: transparent !important;
-        border: 1.5px solid ${mainTheme.borderColor || 'rgba(248, 250, 252, 0.45)'} !important;
+        border: 1.5px solid ${compBorderColor} !important;
         border-radius: 16px !important;
         padding: 0 !important;
-        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), 0 0 14px ${bubbleTheme.glow} !important;
+        box-shadow: ${compBoxShadow} !important;
         position: relative !important;
       }
       .surface-composer:has(#agy-katana-tr-canvas)::before,
@@ -3500,14 +3843,14 @@
       .settings-modal-container {
         background: ${modalBg} !important;
         border: 1px solid ${mainTheme.borderColor} !important;
-        box-shadow: 0 12px 48px rgba(0, 0, 0, 0.75), 0 0 24px ${mainTheme.glow} !important;
+        box-shadow: ${glowPct > 0 ? `0 12px 48px rgba(0, 0, 0, 0.75), 0 0 24px ${mainGlow}` : '0 12px 48px rgba(0, 0, 0, 0.75)'} !important;
         backdrop-filter: none !important;
       }
 
       #agy-custom-theme-modal-dialog {
         background: ${modalBg} !important;
         border-color: ${mainTheme.borderColor} !important;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px ${mainTheme.glow} !important;
+        box-shadow: ${glowPct > 0 ? `0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px ${mainGlow}` : '0 24px 64px rgba(0, 0, 0, 0.9)'} !important;
       }
       #agy-custom-theme-modal-header {
         background: ${mainTheme.modalHeaderBg || 'rgba(22, 16, 14, 0.85)'} !important;
@@ -3515,14 +3858,24 @@
       #agy-custom-theme-badge {
         color: ${mainTheme.primary} !important;
         border-color: ${mainTheme.borderColor} !important;
-        background: ${mainTheme.glow} !important;
+        background: ${glowPct > 0 ? mainGlow : 'rgba(255, 255, 255, 0.08)'} !important;
       }
       #agy-custom-theme-sidebar-btn svg {
         color: ${mainTheme.primary} !important;
       }
+      #agy-custom-theme-settings-btn {
+        background: ${btnBg} !important;
+        border: 1px solid ${mainTheme.borderColor} !important;
+        color: ${mainTheme.primary} !important;
+        box-shadow: ${glowPct > 0 ? `0 2px 10px rgba(0, 0, 0, 0.35), 0 0 12px ${mainGlow}` : '0 2px 10px rgba(0, 0, 0, 0.35)'} !important;
+        transition: filter 0.15s ease, transform 0.15s ease !important;
+      }
+      #agy-custom-theme-settings-btn:hover {
+        filter: brightness(1.14);
+      }
     `;
 
-    syncAvatarVfxState(st, mainTheme, effectiveUserAvatar, effectiveAgentAvatar, avSize, avAgentSize);
+    syncAvatarVfxState(st, mainTheme, effectiveUserAvatar, effectiveAgentAvatar, avSize, avAgentSize, avRadius, resolved);
     syncTitleBarOverlay(st);
     scheduleTitleBarSync(st);
   }
@@ -3615,13 +3968,16 @@
       `;
 
       backdrop.innerHTML = `
-        <div id="agy-custom-theme-modal-dialog" style="background: rgba(16, 12, 11, 0.97); border: 1.2px solid rgba(212, 148, 106, 0.35); border-radius: 18px; width: 100%; max-width: 900px; height: 86vh; max-height: 860px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px rgba(224, 142, 85, 0.25); font-family: system-ui, -apple-system, sans-serif;">
+        <div id="agy-custom-theme-modal-dialog" style="background: rgba(16, 12, 11, 0.97); border: 1.2px solid rgba(212, 148, 106, 0.35); border-radius: 18px; width: 100%; max-width: 900px; height: 86vh; max-height: 860px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.9), 0 0 32px rgba(224, 142, 85, 0.25); font-family: system-ui, -apple-system, sans-serif; transition: opacity 0.16s ease;">
           <div id="agy-custom-theme-modal-header" style="display: flex; justify-content: space-between; align-items: center; padding: 18px 26px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); background: rgba(22, 16, 14, 0.85);">
             <div style="display: flex; align-items: center; gap: 10px;">
               <span style="font-size: 17px; font-weight: 600; color: #f4f4f5; letter-spacing: -0.2px;">Custom Theme Studio</span>
               <span id="agy-custom-theme-badge" style="font-size: 11.5px; padding: 2.5px 9px; border-radius: 9999px; background: rgba(224, 142, 85, 0.2); color: #e08e55; font-weight: 500; border: 1px solid rgba(224, 142, 85, 0.3);">${THEME_KEYS.length} Preset${THEME_KEYS.length > 1 ? 's' : ''}</span>
             </div>
-            <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <button id="agy-theme-modal-peek-btn" type="button" title="Toggle transparent preview to inspect background theme & VFX" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12); color: #d4d4d8; cursor: pointer; height: 30px; padding: 0 11px; border-radius: 8px; font-size: 12px; font-weight: 500; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">Peek UI</button>
+              <button id="agy-theme-modal-close-btn" type="button" style="background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1); color: #d4d4d8; cursor: pointer; width: 30px; height: 30px; border-radius: 8px; font-size: 15px; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+            </div>
           </div>
           <div id="agy-theme-modal-body" style="flex: 1; overflow-y: auto; height: 100%;"></div>
         </div>
@@ -3629,19 +3985,52 @@
 
       document.body.appendChild(backdrop);
 
+      const dialog = backdrop.querySelector('#agy-custom-theme-modal-dialog');
+      const peekBtn = backdrop.querySelector('#agy-theme-modal-peek-btn');
+      const setModalPeek = (peeking) => {
+        const on = Boolean(peeking);
+        backdrop.dataset.peeking = on ? '1' : '0';
+        backdrop.style.background = on ? 'rgba(0, 0, 0, 0.08)' : 'rgba(0, 0, 0, 0.65)';
+        backdrop.style.backdropFilter = on ? 'none' : 'blur(10px)';
+        if (dialog) dialog.style.opacity = on ? '0.16' : '1';
+        if (peekBtn) {
+          peekBtn.textContent = on ? 'Restore Studio' : 'Peek UI';
+          peekBtn.style.background = on ? 'rgba(224, 142, 85, 0.28)' : 'rgba(255, 255, 255, 0.06)';
+          peekBtn.style.borderColor = on ? 'rgba(224, 142, 85, 0.55)' : 'rgba(255, 255, 255, 0.12)';
+          peekBtn.style.color = on ? '#fef3c7' : '#d4d4d8';
+        }
+      };
+      backdrop.__setModalPeek = setModalPeek;
+
+      if (peekBtn) {
+        peekBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setModalPeek(backdrop.dataset.peeking !== '1');
+        });
+      }
       backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) backdrop.style.display = 'none';
-      });
-      backdrop.querySelector('#agy-theme-modal-close-btn').addEventListener('click', () => {
-        backdrop.style.display = 'none';
-      });
-      window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && backdrop.style.display !== 'none') {
+        if (e.target === backdrop) {
+          setModalPeek(false);
           backdrop.style.display = 'none';
         }
       });
+      backdrop.querySelector('#agy-theme-modal-close-btn').addEventListener('click', () => {
+        setModalPeek(false);
+        backdrop.style.display = 'none';
+      });
+      const escOpts = window.__AGY_SCROLL_AC__ ? { capture: true, signal: window.__AGY_SCROLL_AC__.signal } : true;
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && backdrop.style.display !== 'none') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+          setModalPeek(false);
+          backdrop.style.display = 'none';
+        }
+      }, escOpts);
     }
 
+    if (backdrop.__setModalPeek) backdrop.__setModalPeek(false);
     backdrop.style.display = 'flex';
     const body = backdrop.querySelector('#agy-theme-modal-body');
     renderThemePanels(body);
@@ -3651,11 +4040,64 @@
     const st = getState();
     const mainTheme = THEMES[st.themeName] || THEMES[DEFAULT_THEME_KEY];
     const bubbleTheme = THEMES[st.bubbleName] || mainTheme;
+    const isLite = st.performanceMode === 'lite';
+    const rawHasVideoAsset = Boolean(!st.customWp ? mainTheme.videoWallpaper : (st.customWp.startsWith('data:video/') || /\.(mp4|webm)(\?|$)/i.test(st.customWp)));
+    const hasEyeAssets = Boolean(!st.customWp && mainTheme.eyeTracking && mainTheme.eyeScleraMask);
+    const resolvedVideo = Boolean(!isLite && st.wpEnabled && rawHasVideoAsset && resolveAutoToggle(st.videoEnabled, rawHasVideoAsset));
+    const resolvedEye = Boolean(resolvedVideo && hasEyeAssets && resolveAutoToggle(st.eyeTrackingMode, hasEyeAssets));
+    const resolvedUnifiedGlass = resolveAutoToggle(st.unifiedGlassMode, Boolean(mainTheme.unifiedGlass));
+
+    const autoBubbleUser = Boolean(bubbleTheme.uiVfxSuite && bubbleTheme.uiVfxSuite.bubble === '1B');
+    const autoBubbleAi = Boolean(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.bubble === '1B');
+    const autoSb2f = Boolean(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.sidebar === '2F');
+    const autoHeader3b1 = Boolean(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.header === '3B-1');
+    const autoThinking4a2 = Boolean(mainTheme.uiVfxSuite && mainTheme.uiVfxSuite.thinking === '4A-2');
+    const autoComposerKatana = Boolean((bubbleTheme.avatarVfx === 'eclipse_katana' || bubbleTheme.eyeTracking) && st.inputStyle !== 'minimal' && st.inputStyle !== 'double_gold');
+    const autoAvatarVfx = Boolean(mainTheme && mainTheme.avatarVfx === 'eclipse_katana');
+    const resVfx = {
+      bubbleUser: resolveAutoToggle(st.vfxBubbleUser, autoBubbleUser),
+      bubbleAi: resolveAutoToggle(st.vfxBubbleAi, autoBubbleAi),
+      sidebarGlide: resolveAutoToggle(st.vfxSidebarGlide, autoSb2f),
+      sidebarFrame: resolveAutoToggle(st.vfxSidebarFrame, autoSb2f),
+      header: resolveAutoToggle(st.vfxHeader, autoHeader3b1),
+      thinking: resolveAutoToggle(st.vfxThinking, autoThinking4a2),
+      composer: resolveAutoToggle(st.vfxComposer, autoComposerKatana),
+      avatar: resolveAutoToggle(st.vfxAvatar, autoAvatarVfx),
+    };
+
+    const rawChromeBg = mainTheme.headerBg || mainTheme.sidebarBg || 'rgba(14, 10, 8, 0.68)';
+    const rawSidePanelBg = mainTheme.aiCardBg || ('rgba(' + (mainTheme.overlayRgb || '10, 7, 6') + ', 0.72)');
     const initInputOp = st.inputOpacity !== null ? st.inputOpacity : getMeanCssAlphaPct(getRawInputCardBg(bubbleTheme, st.inputStyle), 56);
     const initUserOp = st.userBubbleOpacity !== null ? st.userBubbleOpacity : getMeanCssAlphaPct(bubbleTheme.bg, 68);
     const initAiOp = st.aiBubbleOpacity !== null ? st.aiBubbleOpacity : getMeanCssAlphaPct(mainTheme.aiCardBg, 76);
-    const effUserAv = resolveAssetUrl(st.userAvatar === 'none' ? '' : (st.userAvatar || mainTheme.userAvatar || ''));
-    const effAgentAv = resolveAssetUrl(st.agentAvatar === 'none' ? '' : (st.agentAvatar || mainTheme.agentAvatar || ''));
+    const initChromeOp = st.chromeOpacity !== null ? st.chromeOpacity : getMeanCssAlphaPct(rawChromeBg, 68);
+    const initSideOp = st.sidePanelOpacity !== null ? st.sidePanelOpacity : getMeanCssAlphaPct(rawSidePanelBg, 72);
+
+    const showUserAv = st.showUserAvatar !== false && st.userAvatar !== 'none';
+    const showAgentAv = st.showAgentAvatar !== false && st.agentAvatar !== 'none';
+    const savedUserAv = resolveAssetUrl(st.userAvatar === 'none' ? '' : (st.userAvatar || mainTheme.userAvatar || ''));
+    const savedAgentAv = resolveAssetUrl(st.agentAvatar === 'none' ? '' : (st.agentAvatar || mainTheme.agentAvatar || ''));
+    const rerenderKeepScroll = () => {
+      const prevOuter = container.scrollTop;
+      const sc = container.querySelector('#agy-theme-scroll-container');
+      const prevInner = sc ? sc.scrollTop : 0;
+      renderThemePanels(container);
+      container.scrollTop = prevOuter;
+      const nextSc = container.querySelector('#agy-theme-scroll-container');
+      if (nextSc) nextSc.scrollTop = prevInner;
+    };
+
+    const vfxItems = [
+      { key: 'vfxBubbleUser', label: 'User Bubble Ink VFX (1B)', checked: resVfx.bubbleUser, auto: st.vfxBubbleUser === 'auto' },
+      { key: 'vfxBubbleAi', label: 'AI Card Corner VFX (1B)', checked: resVfx.bubbleAi, auto: st.vfxBubbleAi === 'auto' },
+      { key: 'vfxSidebarGlide', label: 'iOS Sidebar Tab Glide', checked: resVfx.sidebarGlide, auto: st.vfxSidebarGlide === 'auto' },
+      { key: 'vfxSidebarFrame', label: 'Sidebar Ink Frame (2F)', checked: resVfx.sidebarFrame, auto: st.vfxSidebarFrame === 'auto' },
+      { key: 'vfxHeader', label: 'Top Header Seam (3B-1)', checked: resVfx.header, auto: st.vfxHeader === 'auto' },
+      { key: 'vfxThinking', label: 'Thinking Wave (4A-2)', checked: resVfx.thinking, auto: st.vfxThinking === 'auto' },
+      { key: 'vfxComposer', label: 'Composer Katana VFX', checked: resVfx.composer, auto: st.vfxComposer === 'auto' },
+      { key: 'vfxAvatar', label: 'Avatar Orbit & Blade VFX', checked: resVfx.avatar, auto: st.vfxAvatar === 'auto' },
+    ];
+
     const perfModes = [
       {
         mode: 'ultra',
@@ -3681,7 +4123,7 @@
               <div style="font-size: 14.5px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Performance Edition</div>
               <div style="font-size: 12.5px; color: #a1a1aa;">Switch instantly between High-End Full VFX and Low-End Eco Mode without restarting.</div>
             </div>
-            <span id="agy-perf-badge" style="font-size: 11.5px; padding: 3px 10px; border-radius: 9999px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: ${mainTheme.primary}; font-weight: 600;">${st.performanceMode === 'lite' ? 'Lite • Eco RAM' : 'Ultra • 60 FPS Live'}</span>
+            <span id="agy-perf-badge" style="font-size: 11.5px; padding: 3px 10px; border-radius: 9999px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: ${mainTheme.primary}; font-weight: 600;">${isLite ? 'Lite • Eco RAM' : 'Ultra • 60 FPS Live'}</span>
           </div>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
             ${perfModes.map(pm => {
@@ -3704,27 +4146,37 @@
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
               <div style="font-size: 14.5px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Wallpaper, Pre-Baked Blur & Config</div>
-              <div style="font-size: 12.5px; color: #a1a1aa;">Balance artwork clarity, 120fps pre-baked frosted glass blur, or share config JSON.</div>
+              <div style="font-size: 12.5px; color: #a1a1aa;">Independent backdrop, unified L-glass, glow, live video & eye-tracking controls.</div>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #d4d4d8; cursor: pointer;">
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
                 <input id="agy-wp-toggle" type="checkbox" ${st.wpEnabled ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
                 Backdrop
               </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: ${st.wpEnabled ? '#d4d4d8' : '#71717a'}; cursor: ${st.wpEnabled ? 'pointer' : 'not-allowed'};" title="Pre-baked frosted wallpaper continuity behind sidebar, header, and side panel">
+                <input id="agy-unified-glass-toggle" type="checkbox" ${resolvedUnifiedGlass ? 'checked' : ''} ${st.wpEnabled ? '' : 'disabled'} style="accent-color: ${mainTheme.primary}; cursor: inherit;" />
+                Unified L-Glass
+              </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a1a1aa;">
                 Dim
-                <input id="agy-dim-slider" type="range" min="15" max="92" value="${st.dimming}" style="width: 96px; cursor: pointer; accent-color: #ffffff; height: 5px;" />
+                <input id="agy-dim-slider" type="range" min="0" max="92" value="${st.dimming}" style="width: 80px; cursor: pointer; accent-color: #ffffff; height: 5px;" />
                 <span id="agy-dim-val" style="min-width: 32px; text-align: right;">${st.dimming}%</span>
               </label>
               <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a1a1aa;">
                 Blur
-                <input id="agy-blur-slider" type="range" min="0" max="16" value="${st.glassBlur}" style="width: 78px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
+                <input id="agy-blur-slider" type="range" min="0" max="16" value="${st.glassBlur}" style="width: 72px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
                 <span id="agy-blur-val" style="min-width: 30px; text-align: right;">${st.glassBlur}px</span>
+              </label>
+              <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a1a1aa;">
+                Glow
+                <input id="agy-glow-slider" type="range" min="0" max="150" step="5" value="${st.glowIntensity}" style="width: 72px; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
+                <span id="agy-glow-val" style="min-width: 34px; text-align: right;">${st.glowIntensity}%</span>
               </label>
               <label style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
                 Custom Image
                 <input id="agy-wp-upload" type="file" accept="image/*" style="display: none;" />
               </label>
+              ${st.customWp ? `<button id="agy-wp-clear" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16); color: #e4e4e7; font-size: 12px; cursor: pointer; white-space: nowrap;">Clear Img</button>` : ''}
               <button id="agy-export-btn" type="button" style="padding: 5px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
                 Export JSON
               </button>
@@ -3736,8 +4188,32 @@
               </button>
             </div>
           </div>
+          <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: ${(isLite || !rawHasVideoAsset || !st.wpEnabled) ? '#71717a' : '#d4d4d8'}; cursor: ${(isLite || !rawHasVideoAsset || !st.wpEnabled) ? 'not-allowed' : 'pointer'};">
+              <input id="agy-video-toggle" type="checkbox" ${resolvedVideo ? 'checked' : ''} ${(isLite || !rawHasVideoAsset || !st.wpEnabled) ? 'disabled' : ''} style="accent-color: ${mainTheme.primary}; cursor: inherit;" />
+              Live Video
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: ${resolvedVideo ? '#a1a1aa' : '#52525b'};">
+              Video Speed
+              <input id="agy-video-speed" type="range" min="25" max="200" step="5" value="${st.videoSpeed}" ${resolvedVideo ? '' : 'disabled'} style="width: 76px; cursor: ${resolvedVideo ? 'pointer' : 'not-allowed'}; accent-color: ${mainTheme.primary}; height: 5px;" />
+              <span id="agy-video-speed-val" style="min-width: 38px; text-align: right;">${(st.videoSpeed / 100).toFixed(2)}x</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: ${(isLite || !hasEyeAssets || !resolvedVideo) ? '#71717a' : '#d4d4d8'}; cursor: ${(isLite || !hasEyeAssets || !resolvedVideo) ? 'not-allowed' : 'pointer'};">
+              <input id="agy-eye-toggle" type="checkbox" ${resolvedEye ? 'checked' : ''} ${(isLite || !hasEyeAssets || !resolvedVideo) ? 'disabled' : ''} style="accent-color: ${mainTheme.primary}; cursor: inherit;" />
+              Eye-Tracking
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #d4d4d8; cursor: pointer;">
+              <input id="agy-eye-starburst" type="checkbox" ${st.eyeStarburstMode !== false ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+              Click Starburst
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: ${resolvedEye ? '#a1a1aa' : '#52525b'};">
+              Gaze Sens
+              <input id="agy-eye-sens" type="range" min="0" max="150" step="5" value="${st.eyeSensitivity}" ${resolvedEye ? '' : 'disabled'} style="width: 76px; cursor: ${resolvedEye ? 'pointer' : 'not-allowed'}; accent-color: ${mainTheme.primary}; height: 5px;" />
+              <span id="agy-eye-sens-val" style="min-width: 34px; text-align: right;">${st.eyeSensitivity}%</span>
+            </label>
+          </div>
           <div id="agy-import-box" style="display: none; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
-            <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here (e.g. {"themeName":"WLOP Cosmic","dimming":45,...})' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
+            <textarea id="agy-import-text" rows="3" placeholder='Paste exported theme config JSON here (e.g. {"themeName":"Silver Ink Starlight","dimming":28,...})' style="width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.35); color: #f4f4f5; border: 1px solid ${mainTheme.borderColor}; border-radius: 8px; padding: 8px 10px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
             <div style="display: flex; justify-content: flex-end; align-items: center; gap: 8px;">
               <span id="agy-import-msg" style="font-size: 12px; color: #fca5a5;"></span>
               <button id="agy-import-apply" type="button" style="padding: 5px 12px; border-radius: 7px; background: ${mainTheme.primary}; color: #090d16; font-weight: 600; font-size: 12px; border: none; cursor: pointer;">Apply JSON</button>
@@ -3748,8 +4224,8 @@
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px;">
           <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
-              <div style="font-size: 14px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Chat Surface Opacity</div>
-              <div style="font-size: 12px; color: #a1a1aa;">Adjust background opacity of the chat input box, your chat bubble, and AI responses (0% = fully transparent, 100% = solid).</div>
+              <div style="font-size: 14px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Surface Transparency & Opacity</div>
+              <div style="font-size: 12px; color: #a1a1aa;">Fine-tune opacity of chat input, bubbles, sidebar/header chrome, and side panels (0% transparent — 100% solid).</div>
             </div>
             <button id="agy-op-default-btn" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.16); color: #d4d4d8; font-size: 11.5px; cursor: pointer; white-space: nowrap;">Default</button>
           </div>
@@ -3776,6 +4252,52 @@
               <input id="agy-op-ai" type="range" min="0" max="100" value="${initAiOp}" style="width: 100%; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
             </label>
           </div>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #d4d4d8;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span>Sidebar & Header</span>
+                <span id="agy-op-chrome-val" style="color: ${mainTheme.primary}; font-weight: 600;">${initChromeOp}%</span>
+              </div>
+              <input id="agy-op-chrome" type="range" min="0" max="100" value="${initChromeOp}" style="width: 100%; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #d4d4d8;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span>Side Panel (Files / Diff)</span>
+                <span id="agy-op-side-val" style="color: ${mainTheme.primary}; font-weight: 600;">${initSideOp}%</span>
+              </div>
+              <input id="agy-op-side" type="range" min="0" max="100" value="${initSideOp}" style="width: 100%; cursor: pointer; accent-color: ${mainTheme.primary}; height: 5px;" />
+            </label>
+          </div>
+        </div>
+
+        <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 14px 20px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+              <div style="font-size: 14px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">VFX & Animations Studio</div>
+              <div style="font-size: 12px; color: #a1a1aa;">Toggle every visual effect and canvas ornament independently without affecting any other layer.</div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <button id="agy-vfx-all-on" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 11.5px; cursor: pointer;">All On</button>
+              <button id="agy-vfx-all-off" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">All Off</button>
+              <button id="agy-vfx-auto" type="button" style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Theme Default</button>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.07);">
+            ${vfxItems.map(it => `
+              <label style="display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.09); font-size: 12px; color: #e4e4e7; cursor: pointer;">
+                <input class="agy-vfx-toggle" type="checkbox" data-vfx-key="${it.key}" ${it.checked ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                <span>${it.label}</span>
+                <span style="margin-left: auto; font-size: 10.5px; padding: 1px 6px; border-radius: 999px; background: ${it.auto ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.12)'}; color: ${it.auto ? '#a1a1aa' : mainTheme.primary}; border: 1px solid rgba(255,255,255,0.08);">${it.auto ? 'Auto' : 'Custom'}</span>
+              </label>
+            `).join('')}
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.06);">
+            <label style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: ${isLite ? '#71717a' : '#d4d4d8'}; flex: 1; min-width: 240px;">
+              <span>VFX Animation Speed</span>
+              <input id="agy-vfx-speed" type="range" min="0" max="200" step="5" value="${st.vfxSpeed}" ${isLite ? 'disabled' : ''} style="flex: 1; max-width: 180px; cursor: ${isLite ? 'not-allowed' : 'pointer'}; accent-color: ${mainTheme.primary}; height: 5px;" />
+              <span id="agy-vfx-speed-val" style="min-width: 72px; color: ${mainTheme.primary}; font-weight: 600;">${isLite ? 'Lite (Static)' : (st.vfxSpeed === 0 ? 'Paused (0%)' : st.vfxSpeed + '%')}</span>
+            </label>
+          </div>
         </div>
 
         <div style="border: 1px solid ${mainTheme.borderColor}; background: ${mainTheme.cardBg || 'rgba(22, 16, 14, 0.72)'}; border-radius: 12px; padding: 14px 20px; margin-bottom: 24px; display: flex; flex-direction: column; gap: 10px;">
@@ -3784,22 +4306,30 @@
               <div style="font-size: 14px; font-weight: 600; color: #f4f4f5; margin-bottom: 2px;">Chat Avatars (User & AI Agent)</div>
               <div style="font-size: 12px; color: #a1a1aa;">Profile badges rendered beside chat messages (auto-compressed WebP).</div>
             </div>
-            <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <div id="agy-user-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.primary}; background: rgba(255,255,255,0.06) ${effUserAv ? `url('${effUserAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effUserAv ? '' : 'U'}</div>
+            <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <div id="agy-user-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.primary}; background: rgba(255,255,255,0.06) ${savedUserAv ? `url('${savedUserAv}') center/cover no-repeat` : ''}; opacity: ${showUserAv ? '1' : '0.35'}; transition: opacity 0.15s ease; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${savedUserAv ? '' : 'U'}</div>
+                <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer; user-select: none;">
+                  <input id="agy-user-av-show" type="checkbox" ${showUserAv ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                  Show
+                </label>
                 <label style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
                   User
                   <input id="agy-user-av-upload" type="file" accept="image/*" style="display: none;" />
                 </label>
-                <button id="agy-user-av-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11.5px; cursor: pointer;">Off</button>
+                <button id="agy-user-av-default" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Default</button>
               </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <div id="agy-agent-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.secondary || mainTheme.primary}; background: rgba(255,255,255,0.06) ${effAgentAv ? `url('${effAgentAv}') center/cover no-repeat` : ''}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${effAgentAv ? '' : 'AI'}</div>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <div id="agy-agent-av-preview" style="width: 30px; height: 30px; border-radius: ${st.avatarRadius}%; border: 1.5px solid ${mainTheme.secondary || mainTheme.primary}; background: rgba(255,255,255,0.06) ${savedAgentAv ? `url('${savedAgentAv}') center/cover no-repeat` : ''}; opacity: ${showAgentAv ? '1' : '0.35'}; transition: opacity 0.15s ease; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a1a1aa;">${savedAgentAv ? '' : 'AI'}</div>
+                <label style="display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #d4d4d8; cursor: pointer; user-select: none;">
+                  <input id="agy-agent-av-show" type="checkbox" ${showAgentAv ? 'checked' : ''} style="accent-color: ${mainTheme.primary}; cursor: pointer;" />
+                  Show
+                </label>
                 <label style="padding: 4px 10px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); border: 1px solid ${mainTheme.borderColor}; color: #f4f4f5; font-size: 12px; cursor: pointer; white-space: nowrap;">
                   Agent
                   <input id="agy-agent-av-upload" type="file" accept="image/*" style="display: none;" />
                 </label>
-                <button id="agy-agent-av-clear" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #a1a1aa; font-size: 11.5px; cursor: pointer;">Off</button>
+                <button id="agy-agent-av-default" type="button" style="padding: 4px 8px; border-radius: 7px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #d4d4d8; font-size: 11.5px; cursor: pointer;">Default</button>
               </div>
             </div>
           </div>
@@ -3959,39 +4489,156 @@
 
     const slider = container.querySelector('#agy-dim-slider');
     const valLabel = container.querySelector('#agy-dim-val');
-    slider.addEventListener('input', (e) => {
-      const v = parseInt(e.target.value, 10);
-      valLabel.textContent = v + '%';
-      applyTheme({ dimming: v });
-    });
+    if (slider) {
+      slider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (valLabel) valLabel.textContent = v + '%';
+        applyTheme({ dimming: v });
+      });
+    }
 
     const wpToggle = container.querySelector('#agy-wp-toggle');
-    wpToggle.addEventListener('change', (e) => {
-      applyTheme({ wpEnabled: e.target.checked });
-    });
+    if (wpToggle) {
+      wpToggle.addEventListener('change', (e) => {
+        applyTheme({ wpEnabled: e.target.checked });
+        rerenderKeepScroll();
+      });
+    }
+
+    const unifiedGlassToggle = container.querySelector('#agy-unified-glass-toggle');
+    if (unifiedGlassToggle) {
+      unifiedGlassToggle.addEventListener('change', (e) => {
+        applyTheme({ unifiedGlassMode: e.target.checked });
+        rerenderKeepScroll();
+      });
+    }
+
+    const glowSlider = container.querySelector('#agy-glow-slider');
+    const glowVal = container.querySelector('#agy-glow-val');
+    if (glowSlider) {
+      glowSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (glowVal) glowVal.textContent = v + '%';
+        applyTheme({ glowIntensity: v });
+      });
+    }
 
     const wpUpload = container.querySelector('#agy-wp-upload');
-    wpUpload.addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        applyTheme({ customWp: reader.result, wpEnabled: true });
-        const toggle = container.querySelector('#agy-wp-toggle');
-        if (toggle) toggle.checked = true;
-      };
-      reader.readAsDataURL(file);
+    if (wpUpload) {
+      wpUpload.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          applyTheme({ customWp: reader.result, wpEnabled: true });
+          rerenderKeepScroll();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    const wpClearBtn = container.querySelector('#agy-wp-clear');
+    if (wpClearBtn) {
+      wpClearBtn.addEventListener('click', () => {
+        applyTheme({ customWp: '' });
+        rerenderKeepScroll();
+      });
+    }
+
+    const videoToggle = container.querySelector('#agy-video-toggle');
+    if (videoToggle) {
+      videoToggle.addEventListener('change', (e) => {
+        applyTheme({ videoEnabled: e.target.checked });
+        rerenderKeepScroll();
+      });
+    }
+
+    const videoSpeedSlider = container.querySelector('#agy-video-speed');
+    const videoSpeedVal = container.querySelector('#agy-video-speed-val');
+    if (videoSpeedSlider) {
+      videoSpeedSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (videoSpeedVal) videoSpeedVal.textContent = (v / 100).toFixed(2) + 'x';
+        applyTheme({ videoSpeed: v });
+      });
+    }
+
+    const eyeToggle = container.querySelector('#agy-eye-toggle');
+    if (eyeToggle) {
+      eyeToggle.addEventListener('change', (e) => {
+        applyTheme({ eyeTrackingMode: e.target.checked });
+        rerenderKeepScroll();
+      });
+    }
+
+    const eyeStarburstToggle = container.querySelector('#agy-eye-starburst');
+    if (eyeStarburstToggle) {
+      eyeStarburstToggle.addEventListener('change', (e) => {
+        applyTheme({ eyeStarburstMode: e.target.checked });
+      });
+    }
+
+    const eyeSensSlider = container.querySelector('#agy-eye-sens');
+    const eyeSensVal = container.querySelector('#agy-eye-sens-val');
+    if (eyeSensSlider) {
+      eyeSensSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (eyeSensVal) eyeSensVal.textContent = v + '%';
+        applyTheme({ eyeSensitivity: v });
+      });
+    }
+
+    const setAllVfxMode = (modeVal) => {
+      applyTheme({
+        vfxBubbleUser: modeVal,
+        vfxBubbleAi: modeVal,
+        vfxSidebarGlide: modeVal,
+        vfxSidebarFrame: modeVal,
+        vfxHeader: modeVal,
+        vfxThinking: modeVal,
+        vfxComposer: modeVal,
+        vfxAvatar: modeVal,
+      });
+      rerenderKeepScroll();
+    };
+    const vfxAllOnBtn = container.querySelector('#agy-vfx-all-on');
+    if (vfxAllOnBtn) vfxAllOnBtn.addEventListener('click', () => setAllVfxMode(true));
+    const vfxAllOffBtn = container.querySelector('#agy-vfx-all-off');
+    if (vfxAllOffBtn) vfxAllOffBtn.addEventListener('click', () => setAllVfxMode(false));
+    const vfxAutoBtn = container.querySelector('#agy-vfx-auto');
+    if (vfxAutoBtn) vfxAutoBtn.addEventListener('click', () => setAllVfxMode('auto'));
+
+    container.querySelectorAll('.agy-vfx-toggle').forEach(chk => {
+      chk.addEventListener('change', (e) => {
+        const key = chk.dataset.vfxKey;
+        if (!key) return;
+        applyTheme({ [key]: e.target.checked });
+        rerenderKeepScroll();
+      });
     });
+
+    const vfxSpeedSlider = container.querySelector('#agy-vfx-speed');
+    const vfxSpeedVal = container.querySelector('#agy-vfx-speed-val');
+    if (vfxSpeedSlider) {
+      vfxSpeedSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (vfxSpeedVal) vfxSpeedVal.textContent = v === 0 ? 'Paused (0%)' : v + '%';
+        applyTheme({ vfxSpeed: v });
+      });
+    }
 
     const userAvUpload = container.querySelector('#agy-user-av-upload');
     const userAvPreview = container.querySelector('#agy-user-av-preview');
-    const userAvClear = container.querySelector('#agy-user-av-clear');
+    const userAvShow = container.querySelector('#agy-user-av-show');
+    const userAvDefault = container.querySelector('#agy-user-av-default');
     const agentAvUpload = container.querySelector('#agy-agent-av-upload');
     const agentAvPreview = container.querySelector('#agy-agent-av-preview');
-    const agentAvClear = container.querySelector('#agy-agent-av-clear');
+    const agentAvShow = container.querySelector('#agy-agent-av-show');
+    const agentAvDefault = container.querySelector('#agy-agent-av-default');
 
-    function syncAvPreview(el, url, fallbackText) {
+    function syncAvPreview(el, url, fallbackText, visible = true) {
       if (!el) return;
+      el.style.opacity = visible ? '1' : '0.35';
       if (url) {
         el.style.backgroundImage = `url("${url}")`;
         el.style.backgroundSize = 'cover';
@@ -4008,15 +4655,24 @@
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         compressAvatarFile(file, (dataUrl) => {
-          applyTheme({ userAvatar: dataUrl });
-          syncAvPreview(userAvPreview, dataUrl, 'U');
+          applyTheme({ userAvatar: dataUrl, showUserAvatar: true });
+          if (userAvShow) userAvShow.checked = true;
+          syncAvPreview(userAvPreview, dataUrl, 'U', true);
         });
       });
     }
-    if (userAvClear) {
-      userAvClear.addEventListener('click', () => {
-        applyTheme({ userAvatar: 'none' });
-        syncAvPreview(userAvPreview, '', 'U');
+    if (userAvDefault) {
+      userAvDefault.addEventListener('click', () => {
+        applyTheme({ userAvatar: '', showUserAvatar: true });
+        if (userAvShow) userAvShow.checked = true;
+        const curTh = THEMES[getState().themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+        syncAvPreview(userAvPreview, resolveAssetUrl(curTh.userAvatar || ''), 'U', true);
+      });
+    }
+    if (userAvShow) {
+      userAvShow.addEventListener('change', (e) => {
+        applyTheme({ showUserAvatar: e.target.checked });
+        rerenderKeepScroll();
       });
     }
     if (agentAvUpload) {
@@ -4024,15 +4680,24 @@
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         compressAvatarFile(file, (dataUrl) => {
-          applyTheme({ agentAvatar: dataUrl });
-          syncAvPreview(agentAvPreview, dataUrl, 'AI');
+          applyTheme({ agentAvatar: dataUrl, showAgentAvatar: true });
+          if (agentAvShow) agentAvShow.checked = true;
+          syncAvPreview(agentAvPreview, dataUrl, 'AI', true);
         });
       });
     }
-    if (agentAvClear) {
-      agentAvClear.addEventListener('click', () => {
-        applyTheme({ agentAvatar: 'none' });
-        syncAvPreview(agentAvPreview, '', 'AI');
+    if (agentAvDefault) {
+      agentAvDefault.addEventListener('click', () => {
+        applyTheme({ agentAvatar: '', showAgentAvatar: true });
+        if (agentAvShow) agentAvShow.checked = true;
+        const curTh = THEMES[getState().themeName] || THEMES[DEFAULT_THEME_KEY] || {};
+        syncAvPreview(agentAvPreview, resolveAssetUrl(curTh.agentAvatar || ''), 'AI', true);
+      });
+    }
+    if (agentAvShow) {
+      agentAvShow.addEventListener('change', (e) => {
+        applyTheme({ showAgentAvatar: e.target.checked });
+        rerenderKeepScroll();
       });
     }
 
@@ -4074,21 +4739,33 @@
     const opUserVal = container.querySelector('#agy-op-user-val');
     const opAiSlider = container.querySelector('#agy-op-ai');
     const opAiVal = container.querySelector('#agy-op-ai-val');
+    const opChromeSlider = container.querySelector('#agy-op-chrome');
+    const opChromeVal = container.querySelector('#agy-op-chrome-val');
+    const opSideSlider = container.querySelector('#agy-op-side');
+    const opSideVal = container.querySelector('#agy-op-side-val');
     const opDefaultBtn = container.querySelector('#agy-op-default-btn');
 
     const syncOpacitySlidersToState = () => {
       const cur = getState();
       const curMain = THEMES[cur.themeName] || THEMES[DEFAULT_THEME_KEY];
       const curBubble = THEMES[cur.bubbleName] || curMain;
+      const cRawBg = curMain.headerBg || curMain.sidebarBg || 'rgba(14, 10, 8, 0.68)';
+      const sRawBg = curMain.aiCardBg || ('rgba(' + (curMain.overlayRgb || '10, 7, 6') + ', 0.72)');
       const inVal = cur.inputOpacity !== null ? cur.inputOpacity : getMeanCssAlphaPct(getRawInputCardBg(curBubble, cur.inputStyle), 56);
       const uVal = cur.userBubbleOpacity !== null ? cur.userBubbleOpacity : getMeanCssAlphaPct(curBubble.bg, 68);
       const aVal = cur.aiBubbleOpacity !== null ? cur.aiBubbleOpacity : getMeanCssAlphaPct(curMain.aiCardBg, 76);
+      const cVal = cur.chromeOpacity !== null ? cur.chromeOpacity : getMeanCssAlphaPct(cRawBg, 68);
+      const sVal = cur.sidePanelOpacity !== null ? cur.sidePanelOpacity : getMeanCssAlphaPct(sRawBg, 72);
       if (opInputSlider) opInputSlider.value = inVal;
       if (opInputVal) opInputVal.textContent = inVal + '%';
       if (opUserSlider) opUserSlider.value = uVal;
       if (opUserVal) opUserVal.textContent = uVal + '%';
       if (opAiSlider) opAiSlider.value = aVal;
       if (opAiVal) opAiVal.textContent = aVal + '%';
+      if (opChromeSlider) opChromeSlider.value = cVal;
+      if (opChromeVal) opChromeVal.textContent = cVal + '%';
+      if (opSideSlider) opSideSlider.value = sVal;
+      if (opSideVal) opSideVal.textContent = sVal + '%';
     };
 
     if (opInputSlider) {
@@ -4112,9 +4789,29 @@
         applyTheme({ aiBubbleOpacity: v });
       });
     }
+    if (opChromeSlider) {
+      opChromeSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (opChromeVal) opChromeVal.textContent = v + '%';
+        applyTheme({ chromeOpacity: v });
+      });
+    }
+    if (opSideSlider) {
+      opSideSlider.addEventListener('input', (e) => {
+        const v = parseInt(e.target.value, 10);
+        if (opSideVal) opSideVal.textContent = v + '%';
+        applyTheme({ sidePanelOpacity: v });
+      });
+    }
     if (opDefaultBtn) {
       opDefaultBtn.addEventListener('click', () => {
-        applyTheme({ inputOpacity: null, userBubbleOpacity: null, aiBubbleOpacity: null });
+        applyTheme({
+          inputOpacity: null,
+          userBubbleOpacity: null,
+          aiBubbleOpacity: null,
+          chromeOpacity: null,
+          sidePanelOpacity: null,
+        });
         syncOpacitySlidersToState();
       });
     }
@@ -4161,136 +4858,97 @@
             throw new Error('Config must be a JSON object');
           }
           const allowed = {};
-          const keys = ['themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'customWp', 'userAvatar', 'agentAvatar', 'glassBlur', 'avatarSize', 'avatarRadius', 'performanceMode', 'inputOpacity', 'userBubbleOpacity', 'aiBubbleOpacity'];
+          const keys = [
+            'themeName', 'bubbleName', 'inputStyle', 'dimming', 'wpEnabled', 'customWp',
+            'userAvatar', 'agentAvatar', 'showUserAvatar', 'showAgentAvatar',
+            'glassBlur', 'avatarSize', 'avatarRadius', 'performanceMode',
+            'inputOpacity', 'userBubbleOpacity', 'aiBubbleOpacity', 'chromeOpacity', 'sidePanelOpacity',
+            'glowIntensity', 'unifiedGlassMode', 'videoEnabled', 'videoSpeed',
+            'eyeTrackingMode', 'eyeStarburstMode', 'eyeSensitivity',
+            'vfxAvatar', 'vfxBubbleUser', 'vfxBubbleAi', 'vfxSidebarGlide',
+            'vfxSidebarFrame', 'vfxHeader', 'vfxThinking', 'vfxComposer', 'vfxSpeed'
+          ];
           keys.forEach((k) => {
             if (parsed[k] !== undefined) allowed[k] = parsed[k];
           });
           applyTheme(allowed);
-          renderThemePanels(container);
+          rerenderKeepScroll();
         } catch (err) {
           if (importMsg) importMsg.textContent = 'Invalid JSON: ' + err.message;
         }
       });
     }
 
-    const perfBadge = container.querySelector('#agy-perf-badge');
-    const syncPerfCards = (mode) => {
-      if (perfBadge) {
-        perfBadge.textContent = mode === 'lite' ? 'Lite • Eco RAM' : 'Ultra • 60 FPS Live';
-      }
-      container.querySelectorAll('.agy-perf-card').forEach(c => {
-        const isSel = c.dataset.mode === mode;
-        c.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
-        c.style.background = isSel ? 'rgba(42, 34, 30, 0.68)' : 'rgba(14, 12, 12, 0.78)';
-        const slot = c.querySelector('.agy-card-check-slot');
-        if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
-      });
-    };
-
     container.querySelectorAll('.agy-perf-card').forEach(card => {
       card.addEventListener('click', () => {
         const mode = card.dataset.mode === 'lite' ? 'lite' : 'ultra';
         applyTheme({ performanceMode: mode });
-        syncPerfCards(mode);
+        rerenderKeepScroll();
       });
     });
 
     const resetBtn = container.querySelector('#agy-reset-btn');
-    resetBtn.addEventListener('click', () => {
-      localStorage.removeItem(STORAGE_CUSTOM_WP);
-      localStorage.removeItem(STORAGE_USER_AVATAR);
-      localStorage.removeItem(STORAGE_AGENT_AVATAR);
-      localStorage.removeItem(STORAGE_GLASS_BLUR);
-      localStorage.removeItem(STORAGE_AVATAR_SIZE);
-      localStorage.removeItem(STORAGE_AVATAR_RADIUS);
-      localStorage.removeItem(STORAGE_THEME);
-      localStorage.removeItem(STORAGE_BUBBLE);
-      localStorage.removeItem(STORAGE_INPUT);
-      localStorage.removeItem(STORAGE_DIMMING);
-      localStorage.removeItem(STORAGE_WP_ENABLED);
-      localStorage.removeItem(STORAGE_PERF_MODE);
-      localStorage.removeItem(STORAGE_INPUT_OPACITY);
-      localStorage.removeItem(STORAGE_USER_BUBBLE_OPACITY);
-      localStorage.removeItem(STORAGE_AI_BUBBLE_OPACITY);
-      applyTheme({
-        themeName: DEFAULT_THEME_KEY,
-        bubbleName: DEFAULT_THEME_KEY,
-        inputStyle: 'sync',
-        dimming: 69,
-        wpEnabled: true,
-        customWp: '',
-        userAvatar: '',
-        agentAvatar: '',
-        glassBlur: 3,
-        avatarSize: 32,
-        avatarRadius: 50,
-        performanceMode: DEFAULT_PERF_MODE,
-        inputOpacity: null,
-        userBubbleOpacity: null,
-        aiBubbleOpacity: null
+    if (resetBtn) {
+      resetBtn.addEventListener('click', () => {
+        [
+          STORAGE_THEME, STORAGE_BUBBLE, STORAGE_INPUT, STORAGE_DIMMING, STORAGE_WP_ENABLED,
+          STORAGE_CUSTOM_WP, STORAGE_USER_AVATAR, STORAGE_AGENT_AVATAR,
+          STORAGE_SHOW_USER_AVATAR, STORAGE_SHOW_AGENT_AVATAR, STORAGE_GLASS_BLUR,
+          STORAGE_AVATAR_SIZE, STORAGE_AVATAR_RADIUS, STORAGE_PERF_MODE,
+          STORAGE_INPUT_OPACITY, STORAGE_USER_BUBBLE_OPACITY, STORAGE_AI_BUBBLE_OPACITY,
+          STORAGE_CHROME_OPACITY, STORAGE_SIDE_PANEL_OPACITY, STORAGE_GLOW_INTENSITY,
+          STORAGE_UNIFIED_GLASS, STORAGE_VIDEO_ENABLED, STORAGE_VIDEO_SPEED,
+          STORAGE_EYE_TRACKING, STORAGE_EYE_STARBURST, STORAGE_EYE_SENSITIVITY,
+          STORAGE_VFX_AVATAR, STORAGE_VFX_BUBBLE_USER, STORAGE_VFX_BUBBLE_AI,
+          STORAGE_VFX_SIDEBAR_GLIDE, STORAGE_VFX_SIDEBAR_FRAME, STORAGE_VFX_HEADER,
+          STORAGE_VFX_THINKING, STORAGE_VFX_COMPOSER, STORAGE_VFX_SPEED
+        ].forEach(k => localStorage.removeItem(k));
+        applyTheme({
+          themeName: DEFAULT_THEME_KEY,
+          bubbleName: DEFAULT_THEME_KEY,
+          inputStyle: 'sync',
+          dimming: 28,
+          wpEnabled: true,
+          customWp: '',
+          userAvatar: '',
+          agentAvatar: '',
+          showUserAvatar: true,
+          showAgentAvatar: true,
+          glassBlur: 3,
+          avatarSize: 32,
+          avatarRadius: 50,
+          performanceMode: DEFAULT_PERF_MODE,
+          inputOpacity: null,
+          userBubbleOpacity: null,
+          aiBubbleOpacity: null,
+          chromeOpacity: null,
+          sidePanelOpacity: null,
+          glowIntensity: 100,
+          unifiedGlassMode: 'auto',
+          videoEnabled: 'auto',
+          videoSpeed: 100,
+          eyeTrackingMode: 'auto',
+          eyeStarburstMode: true,
+          eyeSensitivity: 100,
+          vfxAvatar: 'auto',
+          vfxBubbleUser: 'auto',
+          vfxBubbleAi: 'auto',
+          vfxSidebarGlide: 'auto',
+          vfxSidebarFrame: 'auto',
+          vfxHeader: 'auto',
+          vfxThinking: 'auto',
+          vfxComposer: 'auto',
+          vfxSpeed: 100,
+        });
+        rerenderKeepScroll();
       });
-      syncPerfCards(DEFAULT_PERF_MODE);
-      syncOpacitySlidersToState();
-      const defTh = THEMES[DEFAULT_THEME_KEY] || {};
-      syncAvPreview(userAvPreview, resolveAssetUrl(defTh.userAvatar || ''), 'U');
-      syncAvPreview(agentAvPreview, resolveAssetUrl(defTh.agentAvatar || ''), 'AI');
-      if (userAvPreview) userAvPreview.style.borderRadius = '50%';
-      if (agentAvPreview) agentAvPreview.style.borderRadius = '50%';
-      if (slider) slider.value = 69;
-      if (valLabel) valLabel.textContent = '69%';
-      if (blurSlider) blurSlider.value = 3;
-      if (blurLabel) blurLabel.textContent = '3px';
-      if (avSizeSlider) avSizeSlider.value = 32;
-      if (avSizeVal) avSizeVal.textContent = '32px';
-      if (avRadSlider) avRadSlider.value = 50;
-      if (avRadVal) avRadVal.textContent = '50%';
-      if (wpToggle) wpToggle.checked = true;
-
-      container.querySelectorAll('.agy-preset-card').forEach(c => {
-        const isSel = c.dataset.name === DEFAULT_THEME_KEY;
-        c.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
-        const slot = c.querySelector('.agy-card-check-slot');
-        if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
-      });
-      container.querySelectorAll('.agy-bubble-card').forEach(b => {
-        const isSel = b.dataset.name === DEFAULT_THEME_KEY;
-        b.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
-        b.style.background = isSel ? 'rgba(42, 34, 30, 0.68)' : 'rgba(14, 12, 12, 0.78)';
-        const slot = b.querySelector('.agy-card-check-slot');
-        if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
-      });
-      container.querySelectorAll('.agy-input-card').forEach(c => {
-        const isSel = c.dataset.style === 'sync';
-        c.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
-        c.style.background = isSel ? 'rgba(42, 34, 30, 0.68)' : 'rgba(14, 12, 12, 0.78)';
-        const slot = c.querySelector('.agy-card-check-slot');
-        if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
-      });
-      updateInputPreviews(DEFAULT_THEME_KEY);
-    });
+    }
 
     container.querySelectorAll('.agy-preset-card').forEach(card => {
       card.addEventListener('click', () => {
         const name = card.dataset.name;
         applyTheme({ themeName: name, bubbleName: name, customWp: '' });
-
-        container.querySelectorAll('.agy-preset-card').forEach(c => {
-          const isSel = c.dataset.name === name;
-          c.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
-          const slot = c.querySelector('.agy-card-check-slot');
-          if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
-        });
-
-        container.querySelectorAll('.agy-bubble-card').forEach(b => {
-          const isSel = b.dataset.name === name;
-          b.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
-          b.style.background = isSel ? 'rgba(42, 34, 30, 0.68)' : 'rgba(14, 12, 12, 0.78)';
-          const slot = b.querySelector('.agy-card-check-slot');
-          if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
-        });
-
-        updateInputPreviews(name);
-        syncOpacitySlidersToState();
+        rerenderKeepScroll();
       });
     });
 
@@ -4298,17 +4956,7 @@
       card.addEventListener('click', () => {
         const name = card.dataset.name;
         applyTheme({ bubbleName: name });
-
-        container.querySelectorAll('.agy-bubble-card').forEach(b => {
-          const isSel = b.dataset.name === name;
-          b.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
-          b.style.background = isSel ? 'rgba(42, 34, 30, 0.68)' : 'rgba(14, 12, 12, 0.78)';
-          const slot = b.querySelector('.agy-card-check-slot');
-          if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
-        });
-
-        updateInputPreviews(name);
-        syncOpacitySlidersToState();
+        rerenderKeepScroll();
       });
     });
 
@@ -4316,16 +4964,7 @@
       card.addEventListener('click', () => {
         const styleKey = card.dataset.style;
         applyTheme({ inputStyle: styleKey, inputOpacity: null });
-
-        container.querySelectorAll('.agy-input-card').forEach(c => {
-          const isSel = c.dataset.style === styleKey;
-          c.style.border = isSel ? '1.5px solid #f4f4f5' : '1px solid rgba(255, 255, 255, 0.12)';
-          c.style.background = isSel ? 'rgba(42, 34, 30, 0.68)' : 'rgba(14, 12, 12, 0.78)';
-          const slot = c.querySelector('.agy-card-check-slot');
-          if (slot) slot.innerHTML = isSel ? CHECK_SVG : '';
-        });
-
-        syncOpacitySlidersToState();
+        rerenderKeepScroll();
       });
     });
   }
@@ -4333,11 +4972,12 @@
   function injectMainSidebarButton() {
     if (document.getElementById('agy-custom-theme-sidebar-btn')) return;
 
-    const sidebar = document.querySelector('.bg-sidebar');
-    if (!sidebar) return;
-
-    const spans = Array.from(sidebar.querySelectorAll('span'));
-    const customSpan = spans.find(s => s.textContent?.trim() === 'Customizations');
+    const spanNodes = document.querySelectorAll('.agy-shell .bg-sidebar span, .agy-shell [data-testid="sidebar-split"] span');
+    const customSpan = Array.from(spanNodes).find(s =>
+      s.textContent &&
+      s.textContent.trim() === 'Customizations' &&
+      !s.closest('#agy-custom-theme-modal-backdrop, [class*="@container/titlebar"]')
+    );
     if (!customSpan) return;
 
     const row = customSpan.closest('a, button, div[role="button"], .group\\/headerbtn') || customSpan.parentElement;
@@ -4370,10 +5010,13 @@
     if (!appearanceHeader) return;
 
     let targetContainer = appearanceHeader.parentElement;
-    while (targetContainer && !targetContainer.className.includes('justify-between') && targetContainer !== modal) {
+    while (targetContainer && !String(targetContainer.className || '').includes('justify-between') && targetContainer !== modal) {
       targetContainer = targetContainer.parentElement;
     }
 
+    if (targetContainer === modal || !targetContainer || !targetContainer.parentNode) {
+      targetContainer = appearanceHeader.parentElement;
+    }
     if (!targetContainer || !targetContainer.parentNode) return;
 
     Array.from(targetContainer.parentNode.children).forEach(child => {
@@ -4383,8 +5026,8 @@
     const btn = document.createElement('button');
     btn.id = 'agy-custom-theme-settings-btn';
     btn.type = 'button';
-    btn.className = 'select-none rounded px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer text-white';
-    btn.style.cssText = 'background: linear-gradient(135deg, #e08e55 0%, #b45309 100%); border: 1px solid rgba(251, 191, 36, 0.4); box-shadow: 0 2px 10px rgba(224, 142, 85, 0.3); margin-top: 8px; margin-bottom: 8px; display: inline-flex; align-items: center; gap: 6px;';
+    btn.className = 'select-none rounded px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer';
+    btn.style.cssText = 'margin-top: 8px; margin-bottom: 8px; display: inline-flex; align-items: center; gap: 6px;';
     btn.innerHTML = `
       <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
       <span>Open Custom Theme Studio</span>
@@ -4502,7 +5145,7 @@
         const ast = getAvatarVfxState();
         if (ast.enabled) syncAvatarVfxCanvases();
         if (ast.uiSuite) mountUiVfxSuiteCanvases(true);
-        if (ast.perfMode === 'lite') scheduleLitePaint();
+        if (ast.perfMode === 'lite' || ast.vfxSpeed === 0) scheduleLitePaint();
       };
       const onScroll = () => {
         const ast = getAvatarVfxState();
@@ -4534,7 +5177,10 @@
     if (!window.__AGY_SHELL_RO__ && typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(() => {
         syncShellMetrics();
-        if (getAvatarVfxState().perfMode === 'lite') {
+        const astRo = getAvatarVfxState();
+        if (astRo.uiSuite) mountUiVfxSuiteCanvases(true);
+        if (astRo.enabled) syncAvatarVfxCanvases();
+        if (astRo.perfMode === 'lite' || astRo.vfxSpeed === 0) {
           scheduleLitePaint();
         }
       });
@@ -4554,19 +5200,37 @@
     hookShellMetrics();
     syncAvatarVfxCanvases();
     mountUiVfxSuiteCanvases(false);
-    if (getAvatarVfxState().perfMode === 'lite') {
+    const astTick = getAvatarVfxState();
+    if (astTick.perfMode === 'lite' || astTick.vfxSpeed === 0) {
       scheduleLitePaint();
     }
+    const stTick = getState();
     const vid = document.getElementById('agy-custom-theme-video');
-    if (!document.hidden && getState().performanceMode !== 'lite' && vid && vid.paused && vid.readyState >= 2) {
-      vid.defaultMuted = true;
-      vid.muted = true;
-      vid.play().catch(() => {});
+    if (vid) {
+      const wantPlay = Boolean(!document.hidden && stTick.performanceMode !== 'lite' && stTick.wpEnabled && stTick.videoEnabled !== false);
+      const rate = Math.min(2.0, Math.max(0.25, (Number(stTick.videoSpeed) || 100) / 100));
+      if (Math.abs((vid.playbackRate || 1) - rate) > 0.01) {
+        try { vid.playbackRate = rate; } catch (_) {}
+      }
+      if (wantPlay && vid.paused && vid.readyState >= 2) {
+        vid.defaultMuted = true;
+        vid.muted = true;
+        vid.play().catch(() => {});
+      } else if (!wantPlay && !vid.paused) {
+        try { vid.pause(); } catch (_) {}
+      }
     }
   }
 
   function scheduleTick() {
-    if (window.__AGY_TICK_RAF__) return;
+    if (window.__AGY_TICK_RAF__ || window.__AGY_TICK_TMR__) return;
+    if (document.hidden) {
+      window.__AGY_TICK_TMR__ = setTimeout(() => {
+        window.__AGY_TICK_TMR__ = 0;
+        tick();
+      }, 60);
+      return;
+    }
     window.__AGY_TICK_RAF__ = requestAnimationFrame(() => {
       window.__AGY_TICK_RAF__ = 0;
       tick();
@@ -4587,6 +5251,10 @@
     cancelAnimationFrame(window.__AGY_TICK_RAF__);
     window.__AGY_TICK_RAF__ = 0;
   }
+  if (window.__AGY_TICK_TMR__) {
+    clearTimeout(window.__AGY_TICK_TMR__);
+    window.__AGY_TICK_TMR__ = 0;
+  }
   if (window.__AGY_SHELL_RO__) {
     try { window.__AGY_SHELL_RO__.disconnect(); } catch (e) {}
     window.__AGY_SHELL_RO__ = null;
@@ -4602,8 +5270,10 @@
       if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta' || e.key === 'CapsLock') return;
       if (e.key === 'Enter' && !e.shiftKey) {
         // Supernova Starburst on Message Send!
-        est.starBurst = 1.35;
-        est.shockRing = 0.01;
+        if (est.starburstEnabled !== false) {
+          est.starBurst = 1.35;
+          est.shockRing = 0.01;
+        }
         est.virtualCol = 0;
         setTimeout(() => { if (window.__AGY_EYE_STATE__) window.__AGY_EYE_STATE__.lastTypeTs = 0; }, 340);
         return;
@@ -4677,7 +5347,9 @@
       est.typeX = cx;
       est.typeY = cy;
       est.lastTypeTs = performance.now();
-      est.starBurst = Math.max(est.starBurst || 0, 0.34);
+      if (est.starburstEnabled !== false) {
+        est.starBurst = Math.max(est.starBurst || 0, 0.34);
+      }
     }
   };
 
@@ -4686,7 +5358,8 @@
       window.__AGY_EYE_STATE__.mouseX = e.clientX;
       window.__AGY_EYE_STATE__.mouseY = e.clientY;
       window.__AGY_EYE_STATE__.lastMoveTs = performance.now();
-      if (!document.hidden && getAvatarVfxState().perfMode !== 'lite' && !window.__AGY_EYE_RAF__ && window.__AGY_EYE_STATE__.renderOnce) {
+      const eyeC = document.getElementById('agy-custom-theme-eye-canvas');
+      if (!document.hidden && getAvatarVfxState().perfMode !== 'lite' && !window.__AGY_EYE_RAF__ && eyeC && eyeC.style.display !== 'none' && window.__AGY_EYE_STATE__.renderOnce) {
         window.__AGY_EYE_STATE__.renderOnce();
       }
     }
@@ -4699,7 +5372,7 @@
   const lockSidebarIosTarget = (row, isPointerPress) => {
     if (!row) return;
     const ast = getAvatarVfxState();
-    if (!ast.uiSuite || ast.uiSuite.sidebar !== '2F') return;
+    if (!ast.uiSuite || (!ast.uiSuite.sidebarGlide && !ast.uiSuite.sidebarFrame)) return;
     const now = performance.now();
     if (ast.sbPendingRow === row && now < (ast.sbLockUntil || 0)) {
       return;
@@ -4722,14 +5395,16 @@
     }
     row.setAttribute('data-agy-vfx-sb-host', '1');
     const sbScroller = (ast.sbScrollerEl && ast.sbScrollerEl.isConnected) ? ast.sbScrollerEl : findSidebarScroller(shell);
-    if (!document.getElementById('agy-ios-sidebar-pill') || !document.getElementById('agy-vfx-2f-sidebar')) {
+    const missingPill = ast.uiSuite.sidebarGlide && !document.getElementById('agy-ios-sidebar-pill');
+    const missingFrame = ast.uiSuite.sidebarFrame && !document.getElementById('agy-vfx-2f-sidebar');
+    if (missingPill || missingFrame) {
       mountUiVfxSuiteCanvases(true);
     } else {
       ast.sbScrollerEl = sbScroller;
       ast.sbActiveRow = row;
       syncSidebarIosTargetPosition(row, sbScroller, true);
     }
-    if (ast.perfMode === 'lite') {
+    if (ast.perfMode === 'lite' || ast.vfxSpeed === 0) {
       scheduleLitePaint();
     }
   };
@@ -4744,9 +5419,11 @@
       est.mouseX = e.clientX;
       est.mouseY = e.clientY;
       est.lastMoveTs = performance.now();
-      const btn = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
-      est.starBurst = Math.max(est.starBurst || 0, btn ? 1.30 : 0.88);
-      est.shockRing = 0.01;
+      if (est.starburstEnabled !== false) {
+        const btn = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
+        est.starBurst = Math.max(est.starBurst || 0, btn ? 1.30 : 0.88);
+        est.shockRing = 0.01;
+      }
     }
     if (!e.button || e.button === 0) {
       const row = e.target && e.target.closest ? e.target.closest('.agy-shell .agy-sidebar-row') : null;
@@ -4766,16 +5443,25 @@
     const stNow = getState();
     if (document.hidden || stNow.performanceMode === 'lite') return;
     const v = document.getElementById('agy-custom-theme-video');
-    if (v && v.paused) {
-      v.defaultMuted = true;
-      v.muted = true;
-      v.play().catch(() => {});
+    const wantVid = Boolean(stNow.wpEnabled && stNow.videoEnabled !== false);
+    if (v) {
+      const rate = Math.min(2.0, Math.max(0.25, (Number(stNow.videoSpeed) || 100) / 100));
+      if (Math.abs((v.playbackRate || 1) - rate) > 0.01) {
+        try { v.playbackRate = rate; } catch (_) {}
+      }
+      if (wantVid && v.paused) {
+        v.defaultMuted = true;
+        v.muted = true;
+        v.play().catch(() => {});
+      } else if (!wantVid && !v.paused) {
+        try { v.pause(); } catch (_) {}
+      }
     }
     const eyeC = document.getElementById('agy-custom-theme-eye-canvas');
     const est = window.__AGY_EYE_STATE__;
-    if (v && eyeC && eyeC.style.display !== 'none' && est && est.startEyeLoop) {
+    if (v && wantVid && eyeC && eyeC.style.display !== 'none' && est && est.startEyeLoop) {
       est.startEyeLoop();
-    } else {
+    } else if (getAvatarVfxState().vfxSpeed > 0) {
       startUltraAvLoop();
     }
   };
